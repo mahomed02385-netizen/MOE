@@ -1,0 +1,161 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny everything not explicitly authorized below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        data.displayName is string && data.displayName.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['ownerId', 'currency', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'ownerName', 'honorific', 'businessName', 'alertWhatsAppNumber',
+          'currency', 'vatEnabled', 'vatRate', 'vatNumber',
+          'bankName', 'bankAccountHolder', 'bankAccountNumber', 'bankBranchCode',
+          'bankAccountType', 'bankPaymentReferenceHint',
+          'liveVoiceId', 'speakingRate', 'routingProfile',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10 &&
+        (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 120)) &&
+        (!('honorific' in data) || (data.honorific is string && data.honorific.size() <= 40)) &&
+        (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 160)) &&
+        (!('alertWhatsAppNumber' in data) || (data.alertWhatsAppNumber is string && data.alertWhatsAppNumber.size() <= 40)) &&
+        (!('vatEnabled' in data) || data.vatEnabled is bool) &&
+        (!('vatRate' in data) || (data.vatRate is number && data.vatRate >= 0 && data.vatRate <= 50)) &&
+        (!('vatNumber' in data) || (data.vatNumber is string && data.vatNumber.size() <= 64)) &&
+        (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 120)) &&
+        (!('bankAccountHolder' in data) || (data.bankAccountHolder is string && data.bankAccountHolder.size() <= 160)) &&
+        (!('bankAccountNumber' in data) || (data.bankAccountNumber is string && data.bankAccountNumber.size() <= 64)) &&
+        (!('bankBranchCode' in data) || (data.bankBranchCode is string && data.bankBranchCode.size() <= 32)) &&
+        (!('bankAccountType' in data) || (data.bankAccountType is string && data.bankAccountType.size() <= 64)) &&
+        (!('bankPaymentReferenceHint' in data) || (data.bankPaymentReferenceHint is string && data.bankPaymentReferenceHint.size() <= 120)) &&
+        (!('liveVoiceId' in data) || (data.liveVoiceId is string && data.liveVoiceId.size() <= 80)) &&
+        (!('speakingRate' in data) || (data.speakingRate is number && data.speakingRate >= 0.5 && data.speakingRate <= 2.0)) &&
+        (!('routingProfile' in data) || (data.routingProfile is string && data.routingProfile in ['balanced', 'deep_reasoning', 'fast_low_latency'])) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVaultItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'title', 'status', 'payload', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'kind', 'title', 'status', 'payload', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        data.kind is string && data.kind in [
+          'order', 'reminder', 'contact', 'invoice', 'expense',
+          'memory', 'note', 'supplier', 'meeting', 'habit', 'automation'
+        ] &&
+        data.title is string && data.title.size() <= 240 &&
+        data.status is string && data.status.size() <= 64 &&
+        data.payload is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Master Gate: Owner User Root Document
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId) &&
+        (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+
+      // Owner Private Settings (ZAR, SA VAT, EFT Banking, Voice Preferences)
+      match /profile/{profileDocId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(profileDocId) &&
+          profileDocId == 'settings' &&
+          (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if false;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(profileDocId) &&
+          profileDocId == 'settings' &&
+          isValidUserSettings(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(profileDocId) &&
+          profileDocId == 'settings' &&
+          isValidUserSettings(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerName', 'honorific', 'businessName', 'alertWhatsAppNumber',
+            'currency', 'vatEnabled', 'vatRate', 'vatNumber',
+            'bankName', 'bankAccountHolder', 'bankAccountNumber', 'bankBranchCode',
+            'bankAccountType', 'bankPaymentReferenceHint',
+            'liveVoiceId', 'speakingRate', 'routingProfile', 'updatedAt'
+          ]) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(profileDocId) &&
+          existing().ownerId == request.auth.uid;
+      }
+
+      // Synced Vault Items (Orders, Reminders, Contacts, Invoices, Expenses, Memories, Notes, Suppliers, Meetings)
+      match /vaultItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+          (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && isValidId(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+          isValidVaultItem(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+          isValidVaultItem(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'status', 'payload', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+          existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

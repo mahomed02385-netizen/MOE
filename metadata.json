@@ -1,0 +1,6 @@
+{
+  "name": "Jarvis",
+  "description": "Personal and business AI executive assistant with real-time British voice control, live Gmail and Calendar integration, unknown caller screening, WhatsApp order alerts, habit learning, and strict local data privacy.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
