@@ -100,34 +100,34 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-4 pt-24 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pt-20 sm:pt-24 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-[#2D3C56] bg-[#111827] shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-[28px] ios-glass-strong"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-[#1F2A3E] px-4 py-3.5">
-          <Search className="h-4 w-4 text-slate-400" />
+        <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
+          <Search className="h-5 w-5 text-[#5AC8FA]" />
           <input
             type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to a workspace or run an action..."
-            className="w-full bg-transparent text-sm text-slate-100 placeholder-slate-500 outline-none"
+            placeholder="Spotlight Search — Jump to a workspace or run an action…"
+            className="w-full bg-transparent text-base text-white placeholder-slate-400 outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-            aria-label="Close palette"
+            className="ios-glass-btn flex h-8 w-8 items-center justify-center rounded-full text-slate-300 hover:text-white"
+            aria-label="Close Spotlight"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="max-h-96 overflow-y-auto p-2">
+        <div className="max-h-96 overflow-y-auto p-2.5 space-y-0.5">
           {filtered.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-slate-400">No matching commands.</p>
           ) : (
@@ -141,13 +141,15 @@ export function CommandPalette({
                     onClose();
                     item.run();
                   }}
-                  className="flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-left transition-colors hover:bg-[#1A253A]"
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-all hover:bg-white/10 active:scale-[0.99]"
                 >
-                  <div className="flex items-center gap-3">
-                    <Icon className="h-4 w-4 text-cyan-400" />
-                    <span className="text-sm font-medium text-slate-100">{item.label}</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[#5AC8FA]">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="truncate text-sm font-medium text-white">{item.label}</span>
                   </div>
-                  <span className="text-xs text-slate-500">{item.category}</span>
+                  <span className="shrink-0 text-xs text-slate-400">{item.category}</span>
                 </button>
               );
             })

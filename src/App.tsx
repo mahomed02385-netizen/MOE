@@ -5,7 +5,6 @@ import {
   Brain,
   Calendar,
   Camera,
-  Cpu,
   Database,
   ExternalLink,
   Factory,
@@ -104,6 +103,7 @@ import { CallActionModal } from './components/CallActionModal';
 import { CommandPalette } from './components/CommandPalette';
 import { LiveVoiceDrawer } from './components/LiveVoiceDrawer';
 import { JarvisPhoneHud } from './components/JarvisPhoneHud';
+import { MoeMemojiAvatar } from './components/MoeHologramPortrait';
 import { CommandDeckView } from './components/CommandDeckView';
 import { PersonalMemoryView } from './components/PersonalMemoryView';
 import { AutomationsView } from './components/AutomationsView';
@@ -2514,10 +2514,11 @@ export default function App() {
   // Loading auth state spinner
   if (isCheckingAuth) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090D16] text-slate-300">
-        <div className="text-center space-y-2">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-cyan-500 border-t-transparent" />
-          <p className="text-xs text-slate-400">Initializing MOE workspace...</p>
+      <div className="flex min-h-[100dvh] items-center justify-center ios-wallpaper text-[#F5F7FA] px-4 pt-safe pb-safe">
+        <div className="ios-glass-strong rounded-[32px] px-8 py-7 text-center space-y-3.5">
+          <MoeMemojiAvatar sizeClass="h-16 w-16 mx-auto" />
+          <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-[#0A84FF] border-t-transparent" />
+          <p className="text-[13px] font-medium text-white/75">Opening M.O.E.…</p>
         </div>
       </div>
     );
@@ -2538,23 +2539,26 @@ export default function App() {
   const activeNavMeta = NAV_ITEMS.find((n) => n.id === activeSection) ?? NAV_ITEMS[0];
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#090D16] text-slate-100">
-      {/* Persistent Desktop Sidebar (256px) */}
-      <aside className="no-print hidden w-64 shrink-0 flex-col border-r border-[#1F2A3E] bg-[#0B111E] lg:flex">
-        <div className="flex h-16 items-center justify-between border-b border-[#1F2A3E] px-5">
-          <span className="font-display text-lg font-bold tracking-tight text-white">MOE</span>
+    <div className="flex h-[100dvh] w-full overflow-hidden ios-wallpaper text-[#F5F7FA]">
+      {/* Floating Apple Liquid Glass Sidebar (Desktop) */}
+      <aside className="no-print hidden lg:flex w-64 shrink-0 flex-col m-3 mr-0 rounded-[28px] ios-glass overflow-hidden">
+        <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <MoeMemojiAvatar sizeClass="h-9 w-9" />
+            <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-white">M.O.E.</span>
+          </div>
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="inline-flex items-center gap-1 rounded-md border border-[#1F2A3E] bg-[#111827] px-2 py-1 font-mono text-[11px] text-slate-400 hover:border-cyan-500/40 hover:text-slate-200"
-            title="Open Command Palette"
+            className="ios-glass-btn inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] text-white/80"
+            title="Open Spotlight (Cmd+K)"
           >
-            <Search className="h-3 w-3" />
+            <Search className="h-3 w-3 text-[#5AC8FA]" />
             ⌘K
           </button>
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -2569,18 +2573,18 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveSection(item.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-[13px] font-medium transition-all ${
                   active
-                    ? 'bg-[#162033] text-cyan-300'
-                    : 'text-slate-400 hover:bg-[#111827] hover:text-slate-100'
+                    ? 'bg-white/14 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]'
+                    : 'text-slate-300/80 hover:bg-white/[0.06] hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3 whitespace-nowrap">
-                  <Icon className={`h-4 w-4 ${active ? 'text-cyan-400' : 'text-slate-500'}`} />
+                  <Icon className={`h-4 w-4 ${active ? 'text-[#5AC8FA]' : 'text-slate-400'}`} />
                   {item.label}
                 </span>
                 {count > 0 && (
-                  <span className="font-mono text-xs font-semibold tabular-nums text-amber-400">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-[#FF9F0A]">
                     {count}
                   </span>
                 )}
@@ -2589,50 +2593,60 @@ export default function App() {
           })}
         </nav>
 
-        <div className="border-t border-[#1F2A3E] p-4 text-xs space-y-2.5">
+        <div className="border-t border-white/10 p-3.5 text-xs space-y-2.5">
           <PWAInstallButton />
           {user ? (
-            <div className="space-y-1">
-              <p className="truncate font-medium text-slate-200">{user.displayName || user.email}</p>
-              <p className="text-[11px] text-emerald-400">Gmail, Calendar &amp; Contacts</p>
+            <div className="ios-glass-inset rounded-2xl px-3.5 py-2.5 space-y-0.5">
+              <p className="truncate font-medium text-white">{user.displayName || user.email}</p>
+              <p className="text-[11px] text-[#30D158]">Workspace &amp; Cloud Sync</p>
             </div>
           ) : (
             <button
               type="button"
               onClick={handleLogin}
-              className="w-full rounded-lg border border-[#24324B] bg-[#111827] px-3 py-2 text-left text-xs text-slate-300 hover:border-cyan-500/50 hover:text-white"
+              className="ios-glass-btn w-full rounded-2xl px-3.5 py-2.5 text-left text-xs text-slate-200"
             >
-              <span className="block font-medium text-slate-100">Local-Only Privacy Mode</span>
-              <span className="text-[11px] text-cyan-400">Connect Google Workspace →</span>
+              <span className="block font-semibold text-white">Local-Only Privacy</span>
+              <span className="text-[11px] text-[#5AC8FA]">Connect Google Workspace →</span>
             </button>
           )}
         </div>
       </aside>
 
-      {/* Mobile Drawer Navigation */}
+      {/* Mobile Liquid Glass Slide-Over Sheet */}
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/70 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-md lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         >
           <div
-            className="flex h-full w-64 flex-col border-r border-[#1F2A3E] bg-[#0B111E]"
+            className="flex h-full w-72 max-w-[84vw] flex-col rounded-r-[32px] ios-glass-strong overflow-hidden pt-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex h-16 items-center justify-between border-b border-[#1F2A3E] px-5">
-              <span className="font-display text-lg font-bold text-white">MOE</span>
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <MoeMemojiAvatar sizeClass="h-9 w-9" />
+                <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-white">M.O.E.</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
-                className="rounded p-1 text-slate-400 hover:text-white"
+                className="ios-glass-btn flex h-10 w-10 items-center justify-center rounded-full text-slate-200"
+                aria-label="Close navigation"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
+            <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3.5">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeSection === item.id;
+                const count =
+                  item.id === 'orders'
+                    ? unackOrders.length
+                    : item.id === 'screener'
+                      ? unackScreened.length
+                      : 0;
                 return (
                   <button
                     key={item.id}
@@ -2641,17 +2655,26 @@ export default function App() {
                       setActiveSection(item.id);
                       setMobileNavOpen(false);
                     }}
-                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${
-                      active ? 'bg-[#162033] text-cyan-300' : 'text-slate-400 hover:text-white'
+                    className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+                      active
+                        ? 'bg-white/14 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]'
+                        : 'text-slate-300/85 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
+                    <span className="flex items-center gap-3">
+                      <Icon className={`h-4 w-4 ${active ? 'text-[#5AC8FA]' : 'text-slate-400'}`} />
+                      {item.label}
+                    </span>
+                    {count > 0 && (
+                      <span className="font-mono text-xs font-semibold tabular-nums text-[#FF9F0A]">
+                        {count}
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </nav>
-            <div className="border-t border-[#1F2A3E] p-4 pb-safe">
+            <div className="border-t border-white/10 p-4 pb-safe">
               <PWAInstallButton />
             </div>
           </div>
@@ -2660,82 +2683,99 @@ export default function App() {
 
       {/* Main Viewport */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Clean Single-Row Top Header (safe-area aware on iPhone notch) */}
-        <header className="no-print pt-safe flex min-h-[56px] lg:h-16 shrink-0 items-center justify-between gap-3 border-b border-[#1F2A3E] bg-[#090D16] px-4 lg:px-6">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <h1 className="truncate font-display text-base lg:text-lg font-semibold text-white">
-              {activeNavMeta.label}
-            </h1>
-          </div>
+        {/* Apple Liquid Glass Header with Interactive Memoji Dynamic Island */}
+        <div className="no-print pt-safe px-2.5 sm:px-3 lg:px-4 pt-2 lg:pt-3 shrink-0">
+          <header className="flex h-[54px] lg:h-[58px] items-center justify-between gap-1.5 sm:gap-2 rounded-[24px] ios-glass-capsule px-2 sm:px-3 lg:px-4">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                className="ios-glass-btn min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-white/90 lg:hidden shrink-0"
+                aria-label="Open navigation"
+              >
+                <Menu className="h-[18px] w-[18px]" />
+              </button>
+              <h1 className="truncate font-display text-[15px] lg:text-[16px] font-semibold tracking-[-0.015em] text-white">
+                {activeNavMeta.label}
+              </h1>
+            </div>
 
-          <div className="flex items-center gap-2 lg:gap-3 shrink-0">
-            <PWAInstallButton compact shortLabel />
-
-            <button
-              type="button"
-              onClick={() => setCameraVisionOpen(true)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#24324B] bg-[#111827] px-2.5 lg:px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-cyan-500/50 hover:text-cyan-300 whitespace-nowrap"
-              title="MOE Camera Vision — Look at fabric, print, sketch or receipt"
-            >
-              <Camera className="h-3.5 w-3.5 text-cyan-400" />
-              <span className="hidden md:inline">Camera Vision</span>
-            </button>
-
+            {/* Center Dynamic Island — Tap to open 3D Memoji Live Stage */}
             <button
               type="button"
               onClick={() => {
                 setVoiceDrawerOpen(false);
                 setHudOpen(true);
               }}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 lg:px-3.5 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20 whitespace-nowrap"
-              title="Launch Animated M.O.E. iPhone HUD"
+              className="ios-dynamic-island inline-flex min-h-[38px] items-center gap-2 rounded-full pl-1.5 pr-3 sm:pr-3.5 py-1 text-xs font-semibold text-white transition-transform hover:scale-[1.02] active:scale-[0.97] whitespace-nowrap shrink-0"
+              title="Launch M.O.E. Live Memoji Stage"
             >
-              <Cpu className="h-3.5 w-3.5" />
-              <span>iPhone HUD</span>
+              <span
+                className={`rounded-full p-[1.5px] ${
+                  liveVoice.status === 'live' ? 'apple-siri-ring' : 'bg-white/15'
+                }`}
+              >
+                <MoeMemojiAvatar sizeClass="h-6 w-6" />
+              </span>
+              <span className="font-display tracking-[0.12em] text-[11px] font-semibold">M.O.E.</span>
+              {liveVoice.status === 'live' ? (
+                <span className="text-[11px] font-medium text-[#30D158]">Live</span>
+              ) : (
+                <span className="hidden sm:inline text-[11px] font-normal text-white/50">Live</span>
+              )}
             </button>
 
-            {totalUnreadAlerts > 0 && (
+            <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
+              <div className="hidden sm:block">
+                <PWAInstallButton compact shortLabel />
+              </div>
+
               <button
                 type="button"
-                onClick={() => setActiveSection(unackOrders.length > 0 ? 'orders' : 'screener')}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 lg:px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25 whitespace-nowrap"
+                onClick={() => setCameraVisionOpen(true)}
+                className="ios-glass-btn inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full px-2.5 lg:px-3.5 py-1.5 text-xs font-medium text-white/90 whitespace-nowrap"
+                title="MOE Camera Vision — Look at fabric, print, sketch or receipt"
+                aria-label="Open Camera Vision"
               >
-                <Bell className="h-3.5 w-3.5" />
-                <span className="font-mono tabular-nums">{totalUnreadAlerts}</span>
-                <span className="hidden sm:inline">Alert{totalUnreadAlerts > 1 ? 's' : ''}</span>
+                <Camera className="h-[15px] w-[15px] text-[#5AC8FA]" />
+                <span className="hidden md:inline">Vision</span>
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => startLiveVoiceMode('assistant')}
-              className="hidden sm:inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-cyan-400 whitespace-nowrap"
-            >
-              <Mic className="h-3.5 w-3.5" />
-              {liveVoice.status === 'live' ? 'Voice Active' : 'Start Voice'}
-            </button>
-          </div>
-        </header>
+              {totalUnreadAlerts > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveSection(unackOrders.length > 0 ? 'orders' : 'screener')}
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-[#FF9F0A]/45 bg-[#FF9F0A]/18 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#FFD60A] hover:bg-[#FF9F0A]/28 whitespace-nowrap"
+                  aria-label="View unread alerts"
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  <span className="font-mono tabular-nums">{totalUnreadAlerts}</span>
+                </button>
+              )}
 
-        {/* High-Priority Live Order / Unknown Caller Alert Bar */}
+              <button
+                type="button"
+                onClick={() => startLiveVoiceMode('assistant')}
+                className="ios-primary-btn hidden sm:inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap"
+              >
+                <Mic className="h-3.5 w-3.5" />
+                {liveVoice.status === 'live' ? 'Voice Live' : 'Speak'}
+              </button>
+            </div>
+          </header>
+        </div>
+
+        {/* iOS 28 Live Activity Banner for Incoming Orders & Screened Callers */}
         {(unackOrders.length > 0 || unackScreened.length > 0) && (
-          <div className="no-print border-b border-amber-500/30 bg-amber-500/10 px-6 py-2.5">
+          <div className="no-print mx-2.5 lg:mx-4 mt-2 rounded-[20px] ios-glass border-[#FF9F0A]/35 px-4 py-2.5">
             {unackOrders.length > 0 ? (
-              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 text-xs">
                 <div className="flex items-center gap-2.5 text-amber-100">
-                  <ShoppingBag className="h-4 w-4 shrink-0 text-amber-400" />
+                  <ShoppingBag className="h-4 w-4 shrink-0 text-[#FF9F0A]" />
                   <span>
                     <strong>New WhatsApp Order:</strong> {unackOrders[0].customerName} ·{' '}
                     {unackOrders[0].items.map((i) => `${i.qty}× ${i.name}`).join(', ')} ·{' '}
-                    <span className="font-mono tabular-nums">
+                    <span className="font-mono tabular-nums text-white">
                       {formatCurrency(unackOrders[0].estimatedTotal, unackOrders[0].currency)}
                     </span>
                   </span>
@@ -2749,9 +2789,9 @@ export default function App() {
                     )}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 font-semibold text-slate-950 hover:bg-amber-400 whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#FF9F0A] px-3 py-1 font-semibold text-slate-950 hover:brightness-110 whitespace-nowrap"
                   >
-                    Notify Me on WhatsApp
+                    Notify WhatsApp
                     <ExternalLink className="h-3 w-3" />
                   </a>
                   <button
@@ -2765,16 +2805,16 @@ export default function App() {
                         ),
                       }));
                     }}
-                    className="rounded-md border border-amber-400/40 px-2.5 py-1 font-medium text-amber-200 hover:bg-amber-500/20 whitespace-nowrap"
+                    className="ios-glass-btn rounded-full px-3 py-1 font-medium text-amber-100 whitespace-nowrap"
                   >
                     View Order
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 text-xs">
                 <div className="flex items-center gap-2.5 text-amber-100">
-                  <PhoneIncoming className="h-4 w-4 shrink-0 text-amber-400" />
+                  <PhoneIncoming className="h-4 w-4 shrink-0 text-[#FF9F0A]" />
                   <span>
                     <strong>Unknown Number Screened:</strong> {unackScreened[0].claimedName} (
                     <span className="font-mono tabular-nums">{unackScreened[0].phoneNumber}</span>) ·{' '}
@@ -2792,7 +2832,7 @@ export default function App() {
                       ),
                     }));
                   }}
-                  className="rounded-md bg-amber-500 px-2.5 py-1 font-semibold text-slate-950 hover:bg-amber-400 whitespace-nowrap"
+                  className="rounded-full bg-[#FF9F0A] px-3 py-1 font-semibold text-slate-950 hover:brightness-110 whitespace-nowrap"
                 >
                   Review Verdict
                 </button>
@@ -2801,8 +2841,8 @@ export default function App() {
           </div>
         )}
 
-        {/* Scrollable Workspace Content (bottom safe clearance for iPhone thumb tab bar) */}
-        <main className="flex-1 overflow-y-auto px-4 pt-5 pb-24 lg:px-6 lg:py-6">
+        {/* Scrollable Workspace Content (harmonized Apple Liquid Glass + safe clearance for floating dock) */}
+        <main className="ios28-workspace flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-4 pt-3.5 pb-28 lg:px-5 lg:py-5 px-safe">
           <div className="mx-auto max-w-7xl">
             {activeSection === 'command' && (
               <CommandDeckView
@@ -3545,50 +3585,49 @@ export default function App() {
       {/* Outbound Voice / Chat Direct Dialer & Messaging Sheet */}
       <CallActionModal action={pendingCallAction} onClose={() => setPendingCallAction(null)} />
 
-      {/* iPhone / Mobile Thumb-Zone Bottom Tab Bar */}
+      {/* Apple Liquid Glass Floating Tab Dock (Universal iPhone Safe Area) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="no-print pb-safe fixed bottom-0 left-0 right-0 z-30 border-t border-[#1F2A3E] bg-[#0B111E]/95 backdrop-blur-md lg:hidden"
+        className="no-print fixed bottom-[max(env(safe-area-inset-bottom,0px),10px)] left-3 right-3 z-30 mx-auto max-w-md rounded-[30px] ios-glass-capsule px-2 py-1.5 lg:hidden"
       >
-        <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-1">
+        <div className="grid h-[52px] grid-cols-5 items-center gap-1">
           <button
             type="button"
             onClick={() => setActiveSection('command')}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-              activeSection === 'command' ? 'text-[#00D8FF]' : 'text-slate-400'
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[22px] text-[10px] font-medium transition-all active:scale-95 ${
+              activeSection === 'command'
+                ? 'bg-white/15 text-[#5AC8FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                : 'text-slate-300/80 hover:text-white'
             }`}
           >
-            <Terminal className="h-5 w-5" />
+            <Terminal className="h-[18px] w-[18px]" />
             <span>Command</span>
           </button>
 
           <button
             type="button"
-            onClick={() => setActiveSection('orders')}
-            className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-              activeSection === 'orders' ? 'text-[#00D8FF]' : 'text-slate-400'
+            onClick={() => setActiveSection('production')}
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[22px] text-[10px] font-medium transition-all active:scale-95 ${
+              activeSection === 'production'
+                ? 'bg-white/15 text-[#5AC8FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                : 'text-slate-300/80 hover:text-white'
             }`}
           >
-            <ShoppingBag className="h-5 w-5" />
-            <span>Orders</span>
-            {unackOrders.length > 0 && (
-              <span className="absolute right-2.5 top-1 font-mono text-[10px] font-bold tabular-nums text-amber-400">
-                {unackOrders.length}
-              </span>
-            )}
+            <Factory className="h-[18px] w-[18px]" />
+            <span>Floor</span>
           </button>
 
           <button
             type="button"
             onClick={() => startLiveVoiceMode('assistant')}
             aria-label="Speak with MOE"
-            className="flex flex-col items-center justify-center -mt-3"
+            className="flex flex-col items-center justify-center -mt-3.5"
           >
             <span
-              className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition ${
+              className={`flex h-12 w-12 items-center justify-center rounded-full transition-transform active:scale-95 ${
                 liveVoice.status === 'live'
-                  ? 'bg-amber-400 text-slate-950 ring-4 ring-amber-400/25'
-                  : 'bg-[#00D8FF] text-slate-950 ring-4 ring-[#00D8FF]/20'
+                  ? 'bg-gradient-to-b from-[#FFD60A] to-[#FF9F0A] text-slate-950 shadow-[0_6px_22px_rgba(255,159,10,0.5)] ring-2 ring-white/40'
+                  : 'ios-primary-btn text-white ring-2 ring-white/25'
               }`}
             >
               <Mic className="h-5 w-5" />
@@ -3598,26 +3637,30 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveSection('studio')}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-              activeSection === 'studio' ? 'text-[#00D8FF]' : 'text-slate-400'
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[22px] text-[10px] font-medium transition-all active:scale-95 ${
+              activeSection === 'studio'
+                ? 'bg-white/15 text-[#5AC8FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                : 'text-slate-300/80 hover:text-white'
             }`}
           >
-            <Shirt className="h-5 w-5" />
+            <Shirt className="h-[18px] w-[18px]" />
             <span>Studio</span>
           </button>
 
           <button
             type="button"
-            onClick={() => setActiveSection('screener')}
-            className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-              activeSection === 'screener' ? 'text-[#00D8FF]' : 'text-slate-400'
+            onClick={() => setActiveSection('orders')}
+            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[22px] text-[10px] font-medium transition-all active:scale-95 ${
+              activeSection === 'orders'
+                ? 'bg-white/15 text-[#5AC8FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                : 'text-slate-300/80 hover:text-white'
             }`}
           >
-            <PhoneIncoming className="h-5 w-5" />
-            <span>Screener</span>
-            {unackScreened.length > 0 && (
-              <span className="absolute right-2.5 top-1 font-mono text-[10px] font-bold tabular-nums text-amber-400">
-                {unackScreened.length}
+            <ShoppingBag className="h-[18px] w-[18px]" />
+            <span>Orders</span>
+            {unackOrders.length > 0 && (
+              <span className="absolute right-2 top-1 font-mono text-[10px] font-bold tabular-nums text-[#FF9F0A]">
+                {unackOrders.length}
               </span>
             )}
           </button>
@@ -3627,9 +3670,9 @@ export default function App() {
       {/* Offline Status Indicator */}
       <OfflineIndicator />
 
-      {/* Transient Confirmation Toast */}
+      {/* Apple Dynamic Island Drop-In Notification */}
       {toast && (
-        <div className="no-print fixed bottom-24 lg:bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-cyan-500/40 bg-[#111827] px-4 py-2.5 text-xs font-medium text-slate-100 shadow-2xl whitespace-nowrap">
+        <div className="no-print fixed top-[max(env(safe-area-inset-top,0px),14px)] left-1/2 z-50 max-w-[90vw] -translate-x-1/2 truncate rounded-full ios-dynamic-island px-5 py-2.5 text-xs font-medium text-white">
           {toast}
         </div>
       )}

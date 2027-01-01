@@ -1,4 +1,8 @@
-import { Calendar, ContactRound, Lock, Mail, Mic, PhoneIncoming, Shield, Sparkles } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Mic, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { triggerHaptic } from '../services/audioAlerts';
+import { useMoeWardrobe } from '../services/moeWardrobe';
+import { MoeHologramPortrait, type MoeReactionKind } from './MoeHologramPortrait';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface Props {
@@ -8,113 +12,136 @@ interface Props {
   notice: string | null;
 }
 
+const REACTIONS: MoeReactionKind[] = ['wink', 'smile', 'wave', 'nod'];
+
 export function SignedOutLanding({ onSignIn, onContinueLocal, isSigningIn, notice }: Props) {
+  const idleLevelRef = useRef<number>(0);
+  const { outfit } = useMoeWardrobe();
+  const [reaction, setReaction] = useState<{ kind: MoeReactionKind; seq: number } | null>(null);
+
+  const handleTapMemoji = () => {
+    triggerHaptic('light');
+    setReaction((prev) => {
+      const nextSeq = (prev?.seq ?? 0) + 1;
+      return { kind: REACTIONS[nextSeq % REACTIONS.length], seq: nextSeq };
+    });
+  };
+
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-100 flex flex-col justify-between px-6 py-10">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4">
-        <span className="font-display text-xl font-bold tracking-tight text-slate-100 whitespace-nowrap">
-          MOE
+    <div className="min-h-[100dvh] ios-wallpaper text-[#F5F7FA] flex flex-col justify-between pt-safe pb-safe px-safe overflow-x-hidden">
+      {/* Minimal Apple 3-Zone Top Bar */}
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 pt-4 pb-2 sm:px-8 sm:pt-7">
+        <span className="font-display text-lg font-bold tracking-[0.12em] text-white whitespace-nowrap shrink-0">
+          M.O.E.
         </span>
-        <div className="flex items-center gap-3">
-          <span className="hidden sm:inline text-xs text-slate-400 whitespace-nowrap">
-            Local-first executive workspace · Zero cloud database
-          </span>
-          <PWAInstallButton compact />
+        <div className="flex items-center gap-2.5 shrink-0">
+          <PWAInstallButton compact shortLabel />
         </div>
       </header>
 
-      <main className="mx-auto my-auto grid w-full max-w-5xl grid-cols-1 items-center gap-12 py-12 lg:grid-cols-12">
-        <section className="space-y-6 lg:col-span-7">
-          <p className="text-xs font-medium text-cyan-400">
-            Personal &amp; Business Executive Assistant
-          </p>
-          <h1 className="font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
-            Voice-controlled command for your inbox, orders, callers, and daily business.
-          </h1>
-          <p className="max-w-xl text-base leading-relaxed text-slate-300">
-            Connect Google Workspace to read Gmail, scan incoming order emails, draft replies, and sync your Google Calendar—always requiring your confirmation before sending or changing anything. All business CRM records, habits, screened calls, invoices, and notes remain strictly on this device.
-          </p>
+      {/* Main Apple Onboarding Stage — Native iPhone Stack on Mobile, Balanced 2-Column on Desktop */}
+      <main className="mx-auto my-auto grid w-full max-w-5xl grid-cols-1 items-center gap-8 px-5 py-6 sm:px-8 sm:py-10 lg:grid-cols-12 lg:gap-12">
+        {/* Left: Apple Contact Poster Memoji Hero + Clean 3-Row Welcome Features */}
+        <section className="flex flex-col items-center text-center lg:col-span-7 lg:items-start lg:text-left space-y-6">
+          {/* Interactive Living 3D Apple Memoji Medallion (Tap to interact · wears today's daily outfit) */}
+          <div className="flex flex-col items-center lg:items-start gap-2.5">
+            <button
+              type="button"
+              onClick={handleTapMemoji}
+              aria-label="Tap M.O.E. to say hello"
+              className="group relative flex items-center justify-center rounded-full transition-transform duration-200 active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]"
+            >
+              <div className="pointer-events-none absolute -inset-3 rounded-full bg-[radial-gradient(circle,rgba(10,132,255,0.28)_0%,rgba(90,200,250,0.08)_50%,transparent_72%)] blur-xl" />
+              <div className="relative h-28 w-28 sm:h-36 sm:w-36 overflow-hidden rounded-full bg-[#191B1E] ring-1 ring-white/25 shadow-[0_20px_50px_rgba(0,0,0,0.7)]">
+                <MoeHologramPortrait
+                  isSpeaking={false}
+                  levelRef={idleLevelRef}
+                  mode="assistant"
+                  mood="idle"
+                  reactionSignal={reaction}
+                  interactiveGaze
+                  objectPositionY={0.35}
+                />
+              </div>
+            </button>
+            <span className="text-[11px] font-medium text-white/50">
+              {outfit.dayLabel} Look · {outfit.outfitName}
+            </span>
+          </div>
 
-          <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
-            <div className="rounded-xl border border-[#1F2A3E] bg-[#111827] p-4">
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
-                <Mail className="h-4 w-4 text-cyan-400" />
-                Live Gmail &amp; Calendar
+          <div className="space-y-2.5 max-w-xl">
+            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.08]">
+              Meet M.O.E.
+            </h1>
+            <p className="text-sm sm:text-lg leading-relaxed text-[#A1A7B5]">
+              Your private executive assistant for live voice, WhatsApp garment orders, caller screening, and daily operations.
+            </p>
+          </div>
+
+          {/* Authentic Apple iOS Welcome 3-Row Feature List (Pure Whitespace, Zero Nested Cards) */}
+          <div className="w-full max-w-lg space-y-4 pt-1 text-left">
+            <div className="flex items-start gap-3.5">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A84FF]/18 text-[#5AC8FA]">
+                <Mic className="h-[18px] w-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-white">Live Voice &amp; Caller Screening</h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#9AA4B6]">
+                  Hands-free British voice commands, spoken executive briefings, and live unknown-caller verdicts.
+                </p>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                Triage real threads, scan for customer orders, and schedule meetings with confirmation guards.
-              </p>
             </div>
-            <div className="rounded-xl border border-[#1F2A3E] bg-[#111827] p-4">
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
-                <PhoneIncoming className="h-4 w-4 text-amber-400" />
-                Caller Screener &amp; WhatsApp Orders
+
+            <div className="flex items-start gap-3.5">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FF9F0A]/18 text-[#FF9F0A]">
+                <ShoppingBag className="h-[18px] w-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-white">Orders, Studio &amp; SA 15% VAT</h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#9AA4B6]">
+                  Manage WhatsApp clothing orders, XS–3XL production runs, quote approval sheets, and ZAR invoices.
+                </p>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                Ask unknown numbers who they are, get instant answer verdicts, and fire WhatsApp order alerts.
-              </p>
             </div>
-            <div className="rounded-xl border border-[#1F2A3E] bg-[#111827] p-4">
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
-                <Mic className="h-4 w-4 text-cyan-400" />
-                British M.O.E. Live Voice
+
+            <div className="flex items-start gap-3.5">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#30D158]/18 text-[#30D158]">
+                <ShieldCheck className="h-[18px] w-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-white">Private by Design</h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#9AA4B6]">
+                  Confirmation guards before every email or calendar change, with local-first storage and optional encrypted cloud sync.
+                </p>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                Hands-free real-time voice conversations, spoken executive briefings, and voice announcements.
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#1F2A3E] bg-[#111827] p-4">
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
-                <Lock className="h-4 w-4 text-emerald-400" />
-                Local Privacy &amp; Habit Learning
-              </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                Learns your routines and writing style strictly on your device with instant export or wipe.
-              </p>
             </div>
           </div>
         </section>
 
-        <section className="lg:col-span-5">
-          <div className="rounded-2xl border border-[#24324B] bg-[#111827] p-7">
-            <h2 className="font-display text-xl font-semibold text-white">
-              Connect Google Workspace
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Sign in with Google to unlock live Gmail, Google Calendar, and Google Contacts phone book sync. Your OAuth token stays strictly in memory for this session.
-            </p>
-
-            <div className="mt-5 space-y-2.5 border-y border-[#1F2A3E] py-4 text-xs text-slate-300">
-              <div className="flex items-center gap-2.5">
-                <Mail className="h-4 w-4 shrink-0 text-cyan-400" />
-                <span>Gmail · Read inbox, detect orders, compose and send with confirmation</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Calendar className="h-4 w-4 shrink-0 text-cyan-400" />
-                <span>Google Calendar · View schedule and create or remove events with confirmation</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <ContactRound className="h-4 w-4 shrink-0 text-cyan-400" />
-                <span>Google Contacts · Sync your phone book locally for caller ID and voice dialing</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Shield className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span>Local Vault · CRM, orders, habits, notes, and invoices stay on this device</span>
-              </div>
+        {/* Right: Apple-Grade Liquid Glass Sign-In Sheet */}
+        <section className="w-full max-w-md mx-auto lg:col-span-5 lg:max-w-none">
+          <div className="rounded-[32px] ios-glass-strong p-6 sm:p-8 space-y-6">
+            <div className="space-y-1.5 text-center sm:text-left">
+              <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-white">
+                Sign in to continue
+              </h2>
+              <p className="text-xs sm:text-sm leading-relaxed text-[#9AA4B6]">
+                Connect Google for Gmail, Calendar, Contacts, and cross-device cloud sync—or start privately on this device.
+              </p>
             </div>
 
             {notice && (
-              <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+              <div className="rounded-2xl border border-[#FF9F0A]/40 bg-[#FF9F0A]/15 px-4 py-3 text-xs text-amber-100">
                 {notice}
               </div>
             )}
 
-            <div className="mt-6 flex flex-col gap-3">
+            <div className="space-y-3">
               <button
                 type="button"
                 onClick={onSignIn}
                 disabled={isSigningIn}
-                className="gsi-material-button w-full"
+                className="gsi-material-button w-full !h-[50px] !text-[15px]"
               >
                 <div className="gsi-material-button-content-wrapper">
                   <div className="gsi-material-button-icon">
@@ -127,7 +154,7 @@ export function SignedOutLanding({ onSignIn, onContinueLocal, isSigningIn, notic
                     </svg>
                   </div>
                   <span className="gsi-material-button-contents">
-                    {isSigningIn ? 'Signing in...' : 'Sign in with Google'}
+                    {isSigningIn ? 'Signing in…' : 'Continue with Google'}
                   </span>
                 </div>
               </button>
@@ -135,21 +162,25 @@ export function SignedOutLanding({ onSignIn, onContinueLocal, isSigningIn, notic
               <button
                 type="button"
                 onClick={onContinueLocal}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#2D3C56] bg-[#161F30] px-4 text-sm font-medium text-slate-200 transition-colors hover:border-cyan-500/50 hover:text-white"
+                className="ios-glass-btn flex h-[50px] w-full items-center justify-center rounded-full px-5 text-[15px] font-medium text-white"
               >
-                <Sparkles className="h-4 w-4 text-cyan-400" />
-                Continue in Local-Only Privacy Mode
+                Continue on This Device
               </button>
+            </div>
 
-              <PWAInstallButton />
+            <div className="pt-1 border-t border-white/10 text-center space-y-1.5">
+              <p className="text-[11px] leading-relaxed text-[#8E96A6]">
+                Local-first vault · Gmail, Calendar &amp; Contacts access stays strictly under your approval.
+              </p>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="mx-auto flex w-full max-w-5xl items-center justify-between text-xs text-slate-500">
-        <span>All business data stored strictly on your device.</span>
-        <span>Press Cmd+K anytime once inside to launch commands.</span>
+      {/* Quiet Apple Footer */}
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-center sm:justify-between gap-2 px-5 pb-5 pt-2 sm:px-8 text-[11px] text-[#7D8596]">
+        <span>Designed for iPhone, iPad &amp; Desktop</span>
+        <span className="hidden sm:inline">Press ⌘K anytime once inside for Spotlight</span>
       </footer>
     </div>
   );

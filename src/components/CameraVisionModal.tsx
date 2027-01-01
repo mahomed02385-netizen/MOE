@@ -196,17 +196,17 @@ export function CameraVisionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#02070D]/90 p-3 backdrop-blur-md">
-      <div className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-cyan-500/30 bg-[#0A111E] shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-md">
+      <div className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-[30px] ios-glass-strong">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#1F2A3E] px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-500/40 bg-cyan-500/15 text-cyan-300">
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0A84FF]/20 text-[#5AC8FA]">
               <Camera className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="font-display text-sm font-semibold text-white">MOE Live Camera Vision</h2>
-              <p className="text-[11px] text-slate-400">
+              <h2 className="font-display text-sm font-semibold text-white">M.O.E. Camera Vision</h2>
+              <p className="text-[11px] text-slate-300/80">
                 Inspect fabric swatches, print alignment, sketches, or receipts
               </p>
             </div>
@@ -217,7 +217,7 @@ export function CameraVisionModal({
               stopCamera();
               onClose();
             }}
-            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="ios-glass-btn flex h-9 w-9 items-center justify-center rounded-full text-slate-200"
             aria-label="Close camera vision"
           >
             <X className="h-4 w-4" />
@@ -225,18 +225,18 @@ export function CameraVisionModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          {/* Preset Lens Selector */}
+        <div className="flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5">
+          {/* Floating Capsule Lens Selector */}
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {PRESETS.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPreset(p.id)}
-                className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
                   preset === p.id
-                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                    : 'border-[#24324B] bg-[#111827] text-slate-400 hover:text-slate-200'
+                    ? 'ios-primary-btn text-white'
+                    : 'ios-glass-btn text-slate-300 hover:text-white'
                 }`}
               >
                 {p.label}
@@ -244,12 +244,12 @@ export function CameraVisionModal({
             ))}
           </div>
 
-          {/* Viewfinder / Captured Photo */}
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#24324B] bg-black">
+          {/* Optical iOS 28 Viewfinder / Captured Photo */}
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[24px] border border-white/15 bg-black shadow-inner">
             {capturedPreview ? (
               <img
                 src={capturedPreview}
-                alt="Captured visual frame for MOE"
+                alt="Captured visual frame for M.O.E."
                 className="h-full w-full object-contain"
               />
             ) : (
@@ -263,16 +263,16 @@ export function CameraVisionModal({
                 />
                 {/* Crisp optical corner reticles */}
                 <div className="pointer-events-none absolute inset-4">
-                  <div className="absolute left-0 top-0 h-5 w-5 border-l-2 border-t-2 border-cyan-400/80" />
-                  <div className="absolute right-0 top-0 h-5 w-5 border-r-2 border-t-2 border-cyan-400/80" />
-                  <div className="absolute bottom-0 left-0 h-5 w-5 border-b-2 border-l-2 border-cyan-400/80" />
-                  <div className="absolute bottom-0 right-0 h-5 w-5 border-b-2 border-r-2 border-cyan-400/80" />
+                  <div className="absolute left-0 top-0 h-5 w-5 rounded-tl-md border-l-2 border-t-2 border-white/80" />
+                  <div className="absolute right-0 top-0 h-5 w-5 rounded-tr-md border-r-2 border-t-2 border-white/80" />
+                  <div className="absolute bottom-0 left-0 h-5 w-5 rounded-bl-md border-b-2 border-l-2 border-white/80" />
+                  <div className="absolute bottom-0 right-0 h-5 w-5 rounded-br-md border-b-2 border-r-2 border-white/80" />
                 </div>
                 {!cameraReady && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060C16]/85 p-4 text-center">
-                    <Camera className="mb-2 h-7 w-7 text-cyan-400/70" />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 p-4 text-center">
+                    <Camera className="mb-2 h-7 w-7 text-[#5AC8FA]" />
                     <p className="text-xs text-slate-300">
-                      {cameraError || 'Initializing iPhone camera viewfinder...'}
+                      {cameraError || 'Initializing iPhone camera viewfinder…'}
                     </p>
                   </div>
                 )}
@@ -283,7 +283,7 @@ export function CameraVisionModal({
               <button
                 type="button"
                 onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
-                className="absolute right-3 top-3 flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-white/20 bg-black/60 text-white backdrop-blur-md hover:bg-black/80"
+                className="ios-glass-capsule absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full text-white"
                 title="Flip camera"
                 aria-label="Flip front or rear camera"
               >
@@ -297,29 +297,29 @@ export function CameraVisionModal({
             type="text"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Optional: Ask MOE something specific (e.g. 'Is the puff ink cracked or centered?')"
-            className="w-full rounded-xl border border-[#24324B] bg-[#111827] px-3.5 py-2.5 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-cyan-500"
+            placeholder="Optional: Ask M.O.E. something specific (e.g. 'Is the puff ink cracked or centered?')"
+            className="w-full rounded-full border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs text-white placeholder-slate-400 outline-none focus:border-[#5AC8FA]"
           />
 
           {/* Capture Controls */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {!capturedPreview ? (
               <>
                 <button
                   type="button"
                   onClick={handleSnapFromLiveCamera}
                   disabled={!cameraReady || analyzing}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+                  className="ios-primary-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold disabled:opacity-50"
                 >
                   <Sparkles className="h-4 w-4" />
-                  Ask MOE to Inspect Live Frame
+                  Inspect Live Frame
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#24324B] bg-[#111827] px-4 py-2.5 text-xs font-medium text-slate-200 hover:border-cyan-500/60"
+                  className="ios-glass-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-white"
                 >
-                  <ImagePlus className="h-4 w-4 text-cyan-400" />
+                  <ImagePlus className="h-4 w-4 text-[#5AC8FA]" />
                   Capture / Upload Photo
                 </button>
               </>
@@ -328,16 +328,16 @@ export function CameraVisionModal({
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#24324B] bg-[#111827] px-4 py-2.5 text-xs font-medium text-slate-200 hover:border-cyan-500/60"
+                  className="ios-glass-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-white"
                 >
-                  <Camera className="h-4 w-4 text-cyan-400" />
+                  <Camera className="h-4 w-4 text-[#5AC8FA]" />
                   Scan Another Item
                 </button>
                 {result?.spokenReply && (
                   <button
                     type="button"
                     onClick={() => onSpeakText(result.spokenReply)}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-cyan-500/20 border border-cyan-500/40 px-4 py-2.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30"
+                    className="ios-primary-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold"
                   >
                     <Volume2 className="h-4 w-4" />
                     Replay Verdict
@@ -356,22 +356,22 @@ export function CameraVisionModal({
           </div>
 
           {analyzing && (
-            <div className="flex items-center justify-center gap-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-4 text-xs text-cyan-200">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              MOE is analyzing the visual frame...
+            <div className="flex items-center justify-center gap-2.5 rounded-[20px] border border-[#5AC8FA]/35 bg-[#0A84FF]/15 px-4 py-4 text-xs text-cyan-100">
+              <Loader2 className="h-4 w-4 animate-spin text-[#5AC8FA]" />
+              M.O.E. is analyzing the visual frame…
             </div>
           )}
 
           {apiError && (
-            <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+            <div className="rounded-[20px] border border-[#FF453A]/40 bg-[#FF453A]/15 px-4 py-3 text-xs text-red-200">
               {apiError}
             </div>
           )}
 
           {result && (
-            <div className="space-y-3 rounded-xl border border-cyan-500/30 bg-[#0E1728] p-4">
+            <div className="space-y-3 rounded-[24px] ios-glass-inset p-4.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-sm font-semibold text-cyan-300">
+                <span className="font-display text-sm font-semibold text-[#5AC8FA]">
                   {result.verdict}
                 </span>
                 <button
@@ -390,16 +390,16 @@ export function CameraVisionModal({
                     onSaveToVault(`Vision QC: ${result.verdict}`, body);
                     setSavedToast(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#24324B] bg-[#161F30] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-cyan-500/60"
+                  className="ios-glass-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-white"
                 >
                   {savedToast ? (
                     <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#30D158]" />
                       Saved to Vault
                     </>
                   ) : (
                     <>
-                      <FileText className="h-3.5 w-3.5 text-cyan-400" />
+                      <FileText className="h-3.5 w-3.5 text-[#5AC8FA]" />
                       Save to Vault
                     </>
                   )}
@@ -408,13 +408,13 @@ export function CameraVisionModal({
               <p className="text-xs leading-relaxed text-slate-200">{result.summary}</p>
               {result.issues.length > 0 && (
                 <div>
-                  <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                  <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#FF9F0A]">
                     Flagged Details
                   </h4>
-                  <ul className="space-y-1 text-xs text-slate-300">
+                  <ul className="space-y-1 text-xs text-slate-200">
                     {result.issues.map((issue, idx) => (
                       <li key={idx} className="flex gap-2">
-                        <span className="text-amber-400">•</span>
+                        <span className="text-[#FF9F0A]">•</span>
                         <span>{issue}</span>
                       </li>
                     ))}
@@ -423,13 +423,13 @@ export function CameraVisionModal({
               )}
               {result.recommendations.length > 0 && (
                 <div>
-                  <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                  <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#30D158]">
                     Recommended Next Steps
                   </h4>
-                  <ul className="space-y-1 text-xs text-slate-300">
+                  <ul className="space-y-1 text-xs text-slate-200">
                     {result.recommendations.map((rec, idx) => (
                       <li key={idx} className="flex gap-2">
-                        <span className="text-emerald-400">•</span>
+                        <span className="text-[#30D158]">•</span>
                         <span>{rec}</span>
                       </li>
                     ))}

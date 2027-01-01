@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import moeMemojiImg from '../assets/images/moe_apple_memoji_1798807651125.jpg';
 import { getTtsSpeechLevel } from '../services/audioAlerts';
 
-export const MOE_HOLOGRAM_SRC = '/assets/aistudio/Gemini_Generated_Image_e6ac00e8b6c1226e_9ff1ab13.jpeg';
+export const MOE_MEMOJI_SRC = moeMemojiImg;
+export const MOE_HOLOGRAM_SRC = moeMemojiImg;
 
 interface MoeHologramPortraitProps {
   isSpeaking: boolean;
@@ -23,7 +25,9 @@ void main() {
 }
 `;
 
-// Continuous C2-smooth elastic facial warp & holographic shader (zero cutouts, 100% iOS WebGL native)
+// Real-time WebGL Apple Memoji Engine:
+// Natural lip-sync articulation, periodic eye blinks, subtle breathing head motion,
+// glasses light sheen, and clean studio rim lighting (100% iPhone Safari WebGL native).
 const FRAG_SRC = `
 precision highp float;
 
@@ -37,15 +41,9 @@ uniform float uTime;
 uniform float uMouthOpen;
 uniform float uMouthWidth;
 uniform float uSpeechEnergy;
+uniform float uBlink;
 uniform float uScreenerMode;
 uniform float uReducedMotion;
-
-// Hue shift helper for golden amber Screener mode (preserves luminance & wireframe crispness)
-vec3 shiftHueAmber(vec3 col) {
-  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  vec3 warm = vec3(lum * 1.32, lum * 0.96, lum * 0.28);
-  return mix(col, warm, 0.88);
-}
 
 void main() {
   // Exact CSS object-cover UV mapping with objectPositionY
@@ -61,121 +59,133 @@ void main() {
     uv.x = (1.0 - visibleW) * 0.5 + vScreenUv.x * visibleW;
   }
 
-  // Subtle living breathing & speaking head micro-motion
+  // Natural living breathing, micro head-sway & speaking nod (centered on Memoji head)
   if (uReducedMotion < 0.5) {
-    float breath = sin(uTime * 1.05) * 0.0028;
-    float speakNod = sin(uTime * 5.2) * uSpeechEnergy * 0.0026;
-    float swayX = sin(uTime * 0.65) * 0.0018;
-    vec2 centered = uv - vec2(0.55, 0.44);
-    float tilt = sin(uTime * 0.82) * 0.004 + sin(uTime * 3.4) * uSpeechEnergy * 0.0055;
+    float breath = sin(uTime * 1.15) * 0.0026;
+    float speakNod = sin(uTime * 5.0) * uSpeechEnergy * 0.0032;
+    float swayX = sin(uTime * 0.68) * 0.0022;
+    vec2 centered = uv - vec2(0.50, 0.48);
+    float tilt = sin(uTime * 0.85) * 0.005 + sin(uTime * 3.1) * uSpeechEnergy * 0.0075;
     float ct = cos(tilt);
     float st = sin(tilt);
     centered = vec2(centered.x * ct - centered.y * st, centered.x * st + centered.y * ct);
-    // Gentle zoom breath
-    centered *= (1.0 - 0.004 * sin(uTime * 1.05) - 0.008 * uSpeechEnergy);
-    uv = centered + vec2(0.55 + swayX, 0.44 + breath + speakNod);
+    centered *= (1.0 - 0.0035 * sin(uTime * 1.15) - 0.007 * uSpeechEnergy);
+    uv = centered + vec2(0.50 + swayX, 0.48 + breath + speakNod);
   }
 
-  // Calibrated anatomical mouth coordinates on MOE's 1512x2688 portrait
-  // Left corner: (0.516, 0.530), Center parting line: (0.618, 0.536), Right corner: (0.718, 0.536)
-  float mouthCenterX = 0.618;
-  float mouthHalfW = 0.101;
-  float dx = (uv.x - mouthCenterX) / mouthHalfW; // -1 at left corner, 0 center, +1 right corner
-  float uAcross = clamp((uv.x - 0.517) / 0.201, 0.0, 1.0);
+  // Calibrated Memoji mouth geometry on the 1:1 studio portrait:
+  // Left corner: (0.415, 0.585), Center parting line: (0.500, 0.595), Right corner: (0.585, 0.585)
+  float mouthCenterX = 0.500;
+  float mouthHalfW = 0.088;
+  float dx = (uv.x - mouthCenterX) / mouthHalfW;
+  float uAcross = clamp((uv.x - 0.412) / 0.176, 0.0, 1.0);
 
-  // Curved natural lip parting line following MOE's exact mouth contour
-  float lipLineY = 0.5305 + uAcross * 0.0055 + sin(uAcross * 3.14159265) * 0.0032;
+  // Curved friendly smile parting line matching M.O.E.'s exact Memoji lips
+  float lipLineY = 0.5855 + sin(uAcross * 3.14159265) * 0.0105;
   float dy = uv.y - lipLineY;
 
-  // Compute continuous elastic lip & jaw opening
   float openAmt = clamp(uMouthOpen, 0.0, 1.0);
-  // Subtle dignified executive jaw travel (max ~1.65% of portrait height — organic, never cartoonish)
-  float maxJawDrop = openAmt * 0.0165;
-  float mouthArch = pow(max(0.0, 1.0 - dx * dx), 1.35);
-  float gapHeight = maxJawDrop * 0.64 * mouthArch;
+  // Expressive yet refined Memoji jaw travel (max ~2.8% of portrait height)
+  float maxJawDrop = openAmt * 0.0285;
+  float mouthArch = pow(max(0.0, 1.0 - dx * dx), 1.25);
+  float gapHeight = maxJawDrop * 0.72 * mouthArch;
 
-  // Smooth C2 horizontal jaw influence (strongest across lower lip/chin, gently tapers into cheeks/jaw)
-  float jawH = exp(-dx * dx * 0.42);
-  // Smooth vertical jaw influence (anchors neck/collar below v = 0.695)
-  float jawV = smoothstep(0.175, 0.014, dy) * smoothstep(-0.004, 0.006, dy);
+  // Smooth C2 elastic jaw displacement (moves lower lip & bearded chin cleanly, anchors neck/shirt below 0.745)
+  float jawH = exp(-dx * dx * 0.48);
+  float jawV = smoothstep(0.145, 0.015, dy) * smoothstep(-0.004, 0.006, dy);
 
   vec2 sampleUv = uv;
   float cavityMask = 0.0;
 
   if (openAmt > 0.004) {
-    // 1. Subtle horizontal vowel articulation around mouth corners
-    float vowelZone = exp(-dx * dx * 0.85) * exp(-pow((dy - 0.008) / 0.032, 2.0));
-    sampleUv.x -= (uv.x - mouthCenterX) * uMouthWidth * 0.045 * vowelZone;
+    // 1. Expressive vowel mouth-corner width modulation
+    float vowelZone = exp(-dx * dx * 0.9) * exp(-pow((dy - 0.008) / 0.036, 2.0));
+    sampleUv.x -= (uv.x - mouthCenterX) * uMouthWidth * 0.065 * vowelZone;
 
-    // 2. Subtle upper-lip lift on stronger syllables
+    // 2. Subtle upper lip lift on open vowels
     if (dy < 0.004) {
-      float upV = smoothstep(-0.026, -0.001, dy) * smoothstep(0.004, -0.002, dy);
+      float upV = smoothstep(-0.028, -0.001, dy) * smoothstep(0.004, -0.002, dy);
       float upH = exp(-dx * dx * 1.25);
-      sampleUv.y += openAmt * 0.0022 * upH * upV;
+      sampleUv.y += openAmt * 0.0034 * upH * upV;
     }
 
-    // 3. Continuous elastic lower-lip, chin & beard downward displacement (NO seams or cutouts!)
+    // 3. Elastic lower lip & chin drop (seamless, zero cutout seams)
     if (dy > 0.0) {
       float shiftY = maxJawDrop * jawH * jawV;
-      // Blend cleanly across the parting edge so the lower lip attaches smoothly to the bottom of the opening
-      float belowEdge = smoothstep(gapHeight * 0.55, gapHeight + 0.0035, dy);
-      sampleUv.y -= shiftY * mix(0.35, 1.0, belowEdge);
+      float belowEdge = smoothstep(gapHeight * 0.52, gapHeight + 0.004, dy);
+      sampleUv.y -= shiftY * mix(0.32, 1.0, belowEdge);
 
-      // Softly antialiased organic mouth interior mask strictly inside the parted lip slit
-      if (mouthArch > 0.01 && gapHeight > 0.0008) {
-        float topFade = smoothstep(-0.0015, 0.0028, dy);
-        float botFade = smoothstep(gapHeight + 0.0026, gapHeight - 0.0018, dy);
-        float cornerFade = smoothstep(0.98, 0.72, abs(dx));
-        cavityMask = topFade * botFade * cornerFade * smoothstep(0.02, 0.16, openAmt);
+      if (mouthArch > 0.01 && gapHeight > 0.0009) {
+        float topFade = smoothstep(-0.0015, 0.003, dy);
+        float botFade = smoothstep(gapHeight + 0.003, gapHeight - 0.002, dy);
+        float cornerFade = smoothstep(0.96, 0.68, abs(dx));
+        cavityMask = topFade * botFade * cornerFade * smoothstep(0.02, 0.14, openAmt);
       }
     }
   }
 
-  // Clamp UVs safely inside image bounds
+  // Natural periodic Memoji eyelid blink (left eye 0.408, right eye 0.592, y 0.440)
+  float blinkMask = 0.0;
+  if (uBlink > 0.01 && uReducedMotion < 0.5) {
+    vec2 lEye = vec2((sampleUv.x - 0.408) / 0.047, (sampleUv.y - 0.440) / 0.026);
+    vec2 rEye = vec2((sampleUv.x - 0.592) / 0.047, (sampleUv.y - 0.440) / 0.026);
+    float lDist = dot(lEye, lEye);
+    float rDist = dot(rEye, rEye);
+    float inEye = max(smoothstep(1.05, 0.45, lDist), smoothstep(1.05, 0.45, rDist));
+    // Upper eyelid sweeps smoothly down during blink
+    float eyeLocalY = (sampleUv.y - 0.414) / 0.052;
+    float lidEdge = smoothstep(uBlink + 0.08, uBlink - 0.12, eyeLocalY);
+    blinkMask = inEye * lidEdge * smoothstep(0.02, 0.18, uBlink);
+  }
+
   vec2 clampedUv = clamp(sampleUv, vec2(0.001), vec2(0.999));
   vec3 col = texture2D(uTex, clampedUv).rgb;
 
-  // Blend realistic holographic dark interior strictly inside the softly parted lips
+  // Apply warm natural eyelid skin tone during blink (sampled from forehead skin above brow)
+  if (blinkMask > 0.001) {
+    vec3 skinSample = texture2D(uTex, vec2(0.50, 0.34)).rgb * 0.92;
+    // Soft lash crease at bottom edge of closing lid
+    float eyeLocalY = (sampleUv.y - 0.414) / 0.052;
+    float crease = exp(-pow((eyeLocalY - uBlink) / 0.09, 2.0)) * 0.45;
+    vec3 lidCol = mix(skinSample, vec3(0.14, 0.09, 0.07), crease);
+    col = mix(col, lidCol, blinkMask * 0.96);
+  }
+
+  // Natural Apple Memoji mouth interior when speaking (deep warm cavity + subtle upper teeth + warm tongue hint)
   if (cavityMask > 0.001) {
-    // Deep holographic interior shadow derived from the portrait's own palette (no flat sticker look)
-    float depthProfile = sin(clamp(dy / max(0.001, gapHeight), 0.0, 1.0) * 3.14159265);
-    vec3 deepInterior = mix(col * 0.28, vec3(0.008, 0.042, 0.068), 0.82);
-    // Whisper-subtle natural interior sheen near the upper lip underside (never a boxy tooth shape)
-    float upperHighlight = smoothstep(0.45, 0.08, dy / max(0.001, gapHeight)) * mouthArch * 0.12 * openAmt;
-    deepInterior += vec3(0.28, 0.78, 0.92) * upperHighlight;
-    col = mix(col, deepInterior, cavityMask * (0.72 + 0.24 * depthProfile));
+    float vPos = clamp(dy / max(0.001, gapHeight), 0.0, 1.0);
+    vec3 darkCavity = vec3(0.14, 0.052, 0.058);
+    // Subtle friendly Memoji upper teeth along top 32% of open mouth
+    float teethMask = smoothstep(0.42, 0.12, vPos) * smoothstep(0.78, 0.25, abs(dx)) * smoothstep(0.18, 0.45, openAmt);
+    vec3 teethCol = vec3(0.95, 0.94, 0.92);
+    // Soft warm tongue curve near bottom center when wide open
+    float tongueMask = smoothstep(0.48, 0.88, vPos) * smoothstep(0.65, 0.0, abs(dx)) * smoothstep(0.38, 0.85, openAmt);
+    vec3 tongueCol = vec3(0.62, 0.28, 0.29);
+
+    vec3 interior = darkCavity;
+    interior = mix(interior, tongueCol, tongueMask * 0.72);
+    interior = mix(interior, teethCol, teethMask * 0.88);
+    col = mix(col, interior, cavityMask * 0.94);
   }
 
-  // Delicate holographic wireframe energy shimmer along MOE's jawline & lips when speaking
-  if (uSpeechEnergy > 0.02) {
-    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    float jawGlowZone = exp(-pow((uv.x - 0.59) / 0.22, 2.0)) * exp(-pow((uv.y - 0.55) / 0.12, 2.0));
-    float wireframeBoost = smoothstep(0.32, 0.85, lum) * jawGlowZone * uSpeechEnergy * 0.22;
-    col += vec3(0.18, 0.84, 1.0) * wireframeBoost;
-  }
-
-  // Seamless GPU specular cyan light glint gliding across MOE's sunglasses lenses
+  // Subtle natural studio glass reflection gliding gently across rectangular eyeglasses
   if (uReducedMotion < 0.5) {
-    float cycle = mod(uTime * 0.24, 1.0);
-    float glintPos = -0.35 + smoothstep(0.55, 0.92, cycle) * 1.75;
-    float diag = (uv.x - 0.55) * 1.0 + (uv.y - 0.39) * 0.45;
-    float beam = exp(-pow((diag - (glintPos - 0.55)) / 0.038, 2.0));
-    // Restrict strictly to MOE's left and right dark lens regions
-    float leftLens = exp(-pow((uv.x - 0.505) / 0.095, 2.0)) * exp(-pow((uv.y - 0.392) / 0.044, 2.0));
-    float rightLens = exp(-pow((uv.x - 0.745) / 0.090, 2.0)) * exp(-pow((uv.y - 0.402) / 0.044, 2.0));
+    float cycle = mod(uTime * 0.18, 1.0);
+    float glintPos = -0.25 + smoothstep(0.62, 0.94, cycle) * 1.5;
+    float diag = (uv.x - 0.5) * 1.0 + (uv.y - 0.44) * 0.42;
+    float beam = exp(-pow((diag - (glintPos - 0.5)) / 0.032, 2.0));
+    float leftLens = exp(-pow((uv.x - 0.405) / 0.082, 2.0)) * exp(-pow((uv.y - 0.442) / 0.048, 2.0));
+    float rightLens = exp(-pow((uv.x - 0.595) / 0.082, 2.0)) * exp(-pow((uv.y - 0.442) / 0.048, 2.0));
     float lensMask = clamp(leftLens + rightLens, 0.0, 1.0);
-    float glintFade = smoothstep(0.55, 0.65, cycle) * smoothstep(0.94, 0.82, cycle);
-    col += vec3(0.32, 0.92, 1.0) * beam * lensMask * glintFade * 0.38;
+    float glintFade = smoothstep(0.62, 0.70, cycle) * smoothstep(0.95, 0.84, cycle);
+    col += vec3(0.88, 0.94, 1.0) * beam * lensMask * glintFade * 0.18;
   }
 
-  // Subtle holographic brightness breathing & scan shimmer
-  float holoBreath = 1.0 + sin(uTime * 1.1) * 0.025 + uSpeechEnergy * 0.09;
-  float fineScan = 1.0 - 0.025 * (0.5 + 0.5 * sin(vScreenUv.y * uCanvasSize.y * 0.95 - uTime * 2.2));
-  col *= holoBreath * fineScan;
-
-  if (uScreenerMode > 0.5) {
-    col = shiftHueAmber(col);
-  }
+  // Delicate Apple studio rim glow when M.O.E. is actively speaking or screening
+  float radial = length((uv - vec2(0.50, 0.48)) * vec2(1.0, 0.92));
+  float rimZone = smoothstep(0.24, 0.46, radial) * smoothstep(0.62, 0.42, radial);
+  vec3 rimTint = uScreenerMode > 0.5 ? vec3(1.0, 0.68, 0.18) : vec3(0.22, 0.62, 1.0);
+  col += rimTint * rimZone * (0.04 + uSpeechEnergy * 0.14);
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -198,7 +208,7 @@ export function MoeHologramPortrait({
   levelRef,
   getSpeechLevel,
   mode,
-  objectPositionY = 0.14,
+  objectPositionY = 0.42,
   onImageError,
   className = '',
 }: MoeHologramPortraitProps) {
@@ -223,7 +233,6 @@ export function MoeHologramPortrait({
     let cancelled = false;
     let rafId = 0;
 
-    // Try WebGL first (supported on every iPhone Safari, Chrome, and desktop GPU)
     const gl = canvas.getContext('webgl', {
       alpha: false,
       antialias: true,
@@ -240,7 +249,6 @@ export function MoeHologramPortrait({
     let ctx2d: CanvasRenderingContext2D | null = null;
     let imgLoaded = false;
 
-    // Uniform locations
     let uCanvasSize: WebGLUniformLocation | null = null;
     let uImageSize: WebGLUniformLocation | null = null;
     let uObjectPosY: WebGLUniformLocation | null = null;
@@ -248,6 +256,7 @@ export function MoeHologramPortrait({
     let uMouthOpen: WebGLUniformLocation | null = null;
     let uMouthWidth: WebGLUniformLocation | null = null;
     let uSpeechEnergy: WebGLUniformLocation | null = null;
+    let uBlink: WebGLUniformLocation | null = null;
     let uScreenerMode: WebGLUniformLocation | null = null;
     let uReducedMotion: WebGLUniformLocation | null = null;
 
@@ -289,6 +298,7 @@ export function MoeHologramPortrait({
         uMouthOpen = gl.getUniformLocation(program, 'uMouthOpen');
         uMouthWidth = gl.getUniformLocation(program, 'uMouthWidth');
         uSpeechEnergy = gl.getUniformLocation(program, 'uSpeechEnergy');
+        uBlink = gl.getUniformLocation(program, 'uBlink');
         uScreenerMode = gl.getUniformLocation(program, 'uScreenerMode');
         uReducedMotion = gl.getUniformLocation(program, 'uReducedMotion');
 
@@ -317,7 +327,7 @@ export function MoeHologramPortrait({
     img.onerror = () => {
       if (!cancelled) onImageError?.();
     };
-    img.src = MOE_HOLOGRAM_SRC;
+    img.src = MOE_MEMOJI_SRC;
 
     let t = 0;
     let smoothOpen = 0;
@@ -329,8 +339,8 @@ export function MoeHologramPortrait({
 
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const cw = Math.max(120, Math.round(rect.width));
-      const ch = Math.max(120, Math.round(rect.height));
+      const cw = Math.max(80, Math.round(rect.width));
+      const ch = Math.max(80, Math.round(rect.height));
 
       if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
         canvas.width = cw * dpr;
@@ -344,10 +354,9 @@ export function MoeHologramPortrait({
 
       t += 0.016;
 
-      // Read live audio amplitude from Live Voice Output Analyser OR Spoken Briefing WAV Envelope
       const liveAmp = getSpeechLevelRef.current ? getSpeechLevelRef.current() : 0;
       const ttsAmp = getTtsSpeechLevel();
-      const fallbackAmp = isSpeakingRef.current ? Math.max(0.14, (levelRef.current ?? 0) * 0.85) : 0;
+      const fallbackAmp = isSpeakingRef.current ? Math.max(0.16, (levelRef.current ?? 0) * 0.9) : 0;
       const rawAmp = Math.max(liveAmp, ttsAmp, fallbackAmp);
       const activelySpeaking = isSpeakingRef.current || ttsAmp > 0.02 || liveAmp > 0.025;
 
@@ -356,23 +365,30 @@ export function MoeHologramPortrait({
       let targetEnergy = 0;
 
       if (activelySpeaking) {
-        // Natural conversational syllable articulation (crisp open/close cadence synced to voice volume)
         const cadence =
-          0.55 +
-          0.30 * Math.sin(t * 16.2) +
-          0.18 * Math.sin(t * 25.4 + 0.9) +
-          0.10 * Math.cos(t * 9.8);
-        const shaped = Math.max(0, rawAmp * Math.max(0.18, cadence));
-        targetOpen = Math.min(1.0, Math.pow(shaped, 0.85) * 1.02);
-        targetWidth = Math.sin(t * 7.6) * targetOpen;
+          0.56 +
+          0.29 * Math.sin(t * 15.8) +
+          0.18 * Math.sin(t * 24.6 + 0.8) +
+          0.10 * Math.cos(t * 9.5);
+        const shaped = Math.max(0, rawAmp * Math.max(0.2, cadence));
+        targetOpen = Math.min(1.0, Math.pow(shaped, 0.82) * 1.05);
+        targetWidth = Math.sin(t * 7.4) * targetOpen;
         targetEnergy = Math.min(1.0, rawAmp);
       }
 
-      const openEase = targetOpen > smoothOpen ? 0.36 : 0.22;
+      const openEase = targetOpen > smoothOpen ? 0.38 : 0.24;
       smoothOpen += (targetOpen - smoothOpen) * openEase;
       if (smoothOpen < 0.005 && !activelySpeaking) smoothOpen = 0;
-      smoothWidth += (targetWidth - smoothWidth) * 0.2;
+      smoothWidth += (targetWidth - smoothWidth) * 0.22;
       smoothEnergy += (targetEnergy - smoothEnergy) * 0.18;
+
+      // Natural human blink cycle (~every 4.1s, smooth 150ms blink)
+      const blinkCycle = t % 4.1;
+      let blinkVal = 0;
+      if (blinkCycle > 3.92) {
+        const p = (blinkCycle - 3.92) / 0.18;
+        blinkVal = Math.sin(p * Math.PI);
+      }
 
       if (gl && program && texture) {
         gl.viewport(0, 0, canvas.width, canvas.height);
@@ -387,12 +403,12 @@ export function MoeHologramPortrait({
         gl.uniform1f(uMouthOpen, smoothOpen);
         gl.uniform1f(uMouthWidth, smoothWidth);
         gl.uniform1f(uSpeechEnergy, smoothEnergy);
+        gl.uniform1f(uBlink, blinkVal);
         gl.uniform1f(uScreenerMode, modeRef.current === 'screener' ? 1.0 : 0.0);
         gl.uniform1f(uReducedMotion, prefersReduced ? 1.0 : 0.0);
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       } else if (ctx2d) {
-        // Clean seamless 2D fallback (zero ctx.filter, never produces hard cutout edges)
         ctx2d.save();
         ctx2d.scale(dpr, dpr);
         ctx2d.clearRect(0, 0, cw, ch);
@@ -424,8 +440,40 @@ export function MoeHologramPortrait({
   return (
     <canvas
       ref={canvasRef}
-      aria-label="MOE Holographic AI Assistant"
+      aria-label="M.O.E. Apple Memoji Assistant"
       className={`h-full w-full select-none ${className}`}
+    />
+  );
+}
+
+/** Lightweight M.O.E. Memoji circular avatar for headers, Dynamic Island, sidebar & cards */
+export function MoeMemojiAvatar({
+  sizeClass = 'h-8 w-8',
+  className = '',
+}: {
+  sizeClass?: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <span
+        className={`inline-flex items-center justify-center rounded-full bg-gradient-to-b from-[#2C2C2E] to-[#1C1C1E] font-display text-[11px] font-bold text-white ring-1 ring-white/20 ${sizeClass} ${className}`}
+        aria-label="M.O.E."
+      >
+        M
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={MOE_MEMOJI_SRC}
+      alt="M.O.E. Memoji"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={`rounded-full object-cover object-top bg-[#191B1E] ring-1 ring-white/20 shrink-0 ${sizeClass} ${className}`}
     />
   );
 }

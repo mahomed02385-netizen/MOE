@@ -61,37 +61,39 @@ export function LiveVoiceDrawer({
     setTypedInput('');
   };
 
+  const isActive = status === 'live' || status === 'connecting' || isSpeaking;
+
   return (
-    <div className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-[#24324B] bg-[#0B111E] shadow-2xl">
-      <div className="flex items-center justify-between border-b border-[#1F2A3E] px-5 py-4">
-        <div>
-          <h2 className="font-display text-base font-semibold text-white">
-            {mode === 'screener' ? 'Live Unknown Caller Screener' : 'MOE Live Voice'}
+    <div className="fixed inset-y-0 right-0 z-40 flex h-[100dvh] w-full max-w-md flex-col sm:rounded-l-[32px] ios-glass-strong pt-safe pb-safe overflow-hidden">
+      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="min-w-0">
+          <h2 className="font-display text-base font-semibold text-white truncate">
+            {mode === 'screener' ? 'Live Caller Screener' : 'M.O.E. Live Voice'}
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-300/80 truncate">
             {mode === 'screener' && callerNumber ? `${callerNumber} · ` : ''}
-            Voice: {voiceName} ·{' '}
+            {voiceName} ·{' '}
             {status === 'connecting'
-              ? 'Connecting...'
+              ? 'Connecting…'
               : status === 'live'
                 ? isSpeaking
-                  ? 'MOE speaking'
+                  ? 'Speaking'
                   : isMuted
-                    ? 'Microphone muted'
+                    ? 'Mic muted'
                     : 'Listening'
                 : status === 'error'
-                  ? 'Connection error'
+                  ? 'Connection paused'
                   : 'Ended'}
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5 shrink-0">
           {onOpenFullHud && (
             <button
               type="button"
               onClick={onOpenFullHud}
-              className="rounded-lg p-1.5 text-cyan-400 hover:bg-slate-800 hover:text-cyan-300"
-              title="Expand to iPhone HUD Animation"
-              aria-label="Expand to full-screen MOE HUD"
+              className="ios-glass-btn flex h-9 w-9 items-center justify-center rounded-full text-[#5AC8FA] hover:text-white"
+              title="Expand to full-screen Memoji HUD"
+              aria-label="Expand to full-screen M.O.E. HUD"
             >
               <Maximize2 className="h-4 w-4" />
             </button>
@@ -102,7 +104,7 @@ export function LiveVoiceDrawer({
               onStop();
               onClose();
             }}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="ios-glass-btn flex h-9 w-9 items-center justify-center rounded-full text-slate-300 hover:text-white"
             aria-label="Close voice console"
           >
             <X className="h-4 w-4" />
@@ -110,28 +112,37 @@ export function LiveVoiceDrawer({
         </div>
       </div>
 
-      {/* Reactive MOE Holographic Portrait Medallion */}
-      <div className="flex flex-col items-center justify-center border-b border-[#1F2A3E] bg-[#020A10] px-6 py-5">
+      {/* Reactive M.O.E. 3D Memoji Medallion */}
+      <div className="flex flex-col items-center justify-center border-b border-white/10 bg-black/25 px-6 py-5">
         <div
-          className={`relative flex h-44 w-44 items-center justify-center rounded-full p-1 transition-shadow duration-300 ${
-            mode === 'screener'
-              ? 'border border-amber-400/60 shadow-[0_0_38px_rgba(255,184,0,0.32)]'
-              : isSpeaking
-                ? 'border border-cyan-300/80 shadow-[0_0_46px_rgba(64,228,255,0.5)]'
-                : 'border border-cyan-400/45 shadow-[0_0_28px_rgba(34,211,238,0.28)]'
+          className={`relative flex h-40 w-40 items-center justify-center rounded-full p-[3px] transition-all duration-300 ${
+            isActive
+              ? mode === 'screener'
+                ? 'bg-gradient-to-tr from-[#FF9F0A] via-[#FFD60A] to-[#FF9F0A] shadow-[0_0_32px_rgba(255,159,10,0.35)]'
+                : 'apple-siri-ring shadow-[0_0_36px_rgba(10,132,255,0.35)]'
+              : 'bg-white/15 shadow-2xl'
           }`}
         >
           {!imageFailed ? (
-            <div className="relative h-full w-full overflow-hidden rounded-full bg-[#03111B]">
+            <div className="relative h-full w-full overflow-hidden rounded-full bg-[#191B1E] ring-1 ring-inset ring-white/15">
               <MoeHologramPortrait
                 isSpeaking={isSpeaking}
                 levelRef={levelRef}
                 getSpeechLevel={getSpeechLevel}
                 mode={mode}
-                objectPositionY={0.18}
+                mood={
+                  isSpeaking
+                    ? 'speaking'
+                    : status === 'connecting'
+                      ? 'thinking'
+                      : status === 'live' && !isMuted
+                        ? 'listening'
+                        : 'idle'
+                }
+                interactiveGaze
+                objectPositionY={0.38}
                 onImageError={() => setImageFailed(true)}
               />
-              <div className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-cyan-300/35" />
             </div>
           ) : (
             <JarvisCoreCanvas
@@ -139,66 +150,73 @@ export function LiveVoiceDrawer({
               status={status}
               isSpeaking={isSpeaking}
               mode={mode}
-              size={168}
+              size={152}
             />
           )}
         </div>
-        <p className="mt-3 text-center text-xs text-slate-400">
+        <p className="mt-3 text-center text-xs text-slate-300/80 max-w-xs">
           {mode === 'screener'
-            ? 'Place your phone on speaker near the mic. MOE will ask who is calling and why.'
-            : 'Speak naturally. Ask MOE to add reminders, log orders, learn a habit, or brief your day.'}
+            ? 'Place your phone on speaker near the mic. M.O.E. will ask who is calling and why.'
+            : 'Speak naturally. Ask M.O.E. to add reminders, log orders, learn a habit, or brief your day.'}
         </p>
         {error && (
-          <div className="mt-3 w-full rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-center text-xs text-red-300">
+          <div className="mt-3 w-full rounded-2xl border border-[#FF453A]/40 bg-[#FF453A]/15 px-3.5 py-2 text-center text-xs text-red-200">
             {error}
           </div>
         )}
       </div>
 
-      {/* Live Transcript */}
-      <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+      {/* Live iMessage-Style Transcript */}
+      <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
         {transcript.length === 0 ? (
-          <p className="pt-8 text-center text-xs text-slate-500">
+          <p className="pt-8 text-center text-xs text-slate-400">
             {status === 'connecting'
-              ? 'Establishing encrypted audio bridge...'
+              ? 'Establishing live audio bridge…'
               : 'Live transcript will appear here as you speak.'}
           </p>
         ) : (
-          transcript.map((entry) => (
-            <div
-              key={entry.id}
-              className={`rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed ${
-                entry.speaker === 'jarvis'
-                  ? 'border-[#1F2A3E] bg-[#111827] text-slate-100'
-                  : 'border-cyan-500/25 bg-cyan-500/10 text-cyan-100'
-              }`}
-            >
-              <div className="mb-1 flex items-center justify-between text-[11px] text-slate-400">
-                <span className="font-medium">
-                  {entry.speaker === 'jarvis'
-                    ? 'MOE'
-                    : mode === 'screener'
-                      ? 'Unknown Caller'
-                      : 'You'}
-                </span>
-                <span className="font-mono tabular-nums">
-                  {new Date(entry.timestamp).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
+          transcript.map((entry) => {
+            const isMoe = entry.speaker === 'jarvis';
+            return (
+              <div
+                key={entry.id}
+                className={`flex flex-col ${isMoe ? 'items-start' : 'items-end'}`}
+              >
+                <div
+                  className={`max-w-[88%] rounded-[20px] px-3.5 py-2.5 text-xs leading-relaxed ${
+                    isMoe
+                      ? 'rounded-tl-md border border-white/12 bg-white/[0.08] text-slate-100'
+                      : 'rounded-tr-md bg-[#0A84FF] text-white shadow-[0_6px_18px_rgba(10,132,255,0.28)]'
+                  }`}
+                >
+                  <div
+                    className={`mb-1 flex items-center justify-between gap-3 text-[10px] ${
+                      isMoe ? 'text-slate-400' : 'text-blue-100'
+                    }`}
+                  >
+                    <span className="font-semibold">
+                      {isMoe ? 'M.O.E.' : mode === 'screener' ? 'Unknown Caller' : 'You'}
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      {new Date(entry.timestamp).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </div>
+                  <p>{entry.text}</p>
+                </div>
               </div>
-              <p>{entry.text}</p>
-            </div>
-          ))
+            );
+          })
         )}
         <div ref={transcriptEndRef} />
       </div>
 
       {/* Controls */}
-      <div className="space-y-3 border-t border-[#1F2A3E] bg-[#111827] p-4">
+      <div className="space-y-3 border-t border-white/10 bg-black/25 p-4">
         {status === 'live' && (
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <input
               type="text"
               value={typedInput}
@@ -208,15 +226,15 @@ export function LiveVoiceDrawer({
               }}
               placeholder={
                 mode === 'screener'
-                  ? 'Type what the caller said (optional)...'
-                  : 'Type a quiet command into the live session...'
+                  ? 'Type what the caller said (optional)…'
+                  : 'Type a quiet command into the live session…'
               }
-              className="flex-1 rounded-lg border border-[#24324B] bg-[#0B111E] px-3 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-cyan-500"
+              className="flex-1 rounded-full border border-white/15 bg-white/[0.07] px-4 py-2.5 text-sm text-white placeholder-slate-400 outline-none focus:border-[#0A84FF]"
             />
             <button
               type="button"
               onClick={handleSend}
-              className="rounded-lg bg-[#1B273D] px-3 py-2 text-cyan-300 hover:bg-[#243452]"
+              className="ios-primary-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
               aria-label="Send message to voice session"
             >
               <Send className="h-4 w-4" />
@@ -229,13 +247,13 @@ export function LiveVoiceDrawer({
             type="button"
             onClick={onToggleMute}
             disabled={status !== 'live'}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition whitespace-nowrap ${
               isMuted
-                ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                : 'border-[#24324B] bg-[#161F30] text-slate-200 hover:border-cyan-500/50'
+                ? 'border border-[#FF9F0A]/45 bg-[#FF9F0A]/20 text-[#FFD60A]'
+                : 'ios-glass-btn text-white'
             } disabled:opacity-50`}
           >
-            {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-cyan-400" />}
+            {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#5AC8FA]" />}
             {isMuted ? 'Unmute Mic' : 'Mute Mic'}
           </button>
 
@@ -244,10 +262,10 @@ export function LiveVoiceDrawer({
               type="button"
               onClick={onFinishScreening}
               disabled={isFinalizingScreen}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 disabled:opacity-60 whitespace-nowrap"
+              className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#FF9F0A] px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-60 whitespace-nowrap"
             >
               <Sparkles className="h-4 w-4" />
-              {isFinalizingScreen ? 'Generating Verdict...' : 'End & Get Verdict'}
+              {isFinalizingScreen ? 'Generating Verdict…' : 'End & Verdict'}
             </button>
           ) : (
             <button
@@ -256,7 +274,7 @@ export function LiveVoiceDrawer({
                 onStop();
                 onClose();
               }}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-500 whitespace-nowrap"
+              className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#FF453A] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 whitespace-nowrap"
             >
               <PhoneOff className="h-4 w-4" />
               End Voice
