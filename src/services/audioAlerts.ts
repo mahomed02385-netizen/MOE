@@ -3,13 +3,14 @@ let currentBlobUrl: string | null = null;
 let currentFinishResolve: (() => void) | null = null;
 let sharedAudioCtx: AudioContext | null = null;
 let currentEnvelope: Float32Array | null = null;
+let nativeSpeechActive = false;
+let nativeSpeechStartedAt = 0;
 const ENVELOPE_FPS = 60;
 
 function buildWavEnvelope(bytes: Uint8Array): Float32Array | null {
   try {
     if (bytes.byteLength < 44) return null;
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    // Verify RIFF/WAVE header; if MP3 or other encoded format, return null for fallback modulation
     const riff = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
     if (riff !== 'RIFF') return null;
 
@@ -17,7 +18,6 @@ function buildWavEnvelope(bytes: Uint8Array): Float32Array | null {
     const sampleRate = view.getUint32(24, true) || 24000;
     const bitsPerSample = view.getUint16(34, true) || 16;
 
-    // Locate "data" subchunk
     let offset = 12;
     let dataStart = 44;
     let dataSize = bytes.byteLength - 44;
@@ -62,6 +62,11 @@ function buildWavEnvelope(bytes: Uint8Array): Float32Array | null {
 }
 
 export function getTtsSpeechLevel(): number {
+  if (nativeSpeechActive) {
+    const t = (performance.now() - nativeSpeechStartedAt) / 1000;
+    const syllables = 0.42 + 0.36 * Math.abs(Math.sin(t * 11.2)) + 0.18 * Math.sin(t * 19.4);
+    return Math.min(1, Math.max(0.08, syllables));
+  }
   if (!currentAudio || currentAudio.paused || currentAudio.ended) return 0;
   if (currentEnvelope && currentEnvelope.length > 0) {
     const idx = Math.floor(currentAudio.currentTime * ENVELOPE_FPS);
@@ -70,7 +75,6 @@ export function getTtsSpeechLevel(): number {
     }
     return 0;
   }
-  // Fallback cadence if audio format is non-WAV
   const t = currentAudio.currentTime;
   return 0.35 + 0.3 * Math.abs(Math.sin(t * 10.5));
 }
@@ -93,6 +97,18 @@ function getSharedAudioContext(): AudioContext | null {
   }
 }
 
+export function triggerHaptic(kind: 'light' | 'medium' | 'success' = 'light'): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      if (kind === 'success') navigator.vibrate([12, 35, 18]);
+      else if (kind === 'medium') navigator.vibrate(18);
+      else navigator.vibrate(8);
+    }
+  } catch {
+    // ignore unsupported browsers
+  }
+}
+
 // Call on first user touch/click so iPhone Safari unlocks audio playback for spoken alerts
 export function unlockIOSAudio(): void {
   const ctx = getSharedAudioContext();
@@ -109,6 +125,14 @@ export function unlockIOSAudio(): void {
 }
 
 export function stopJarvisSpeech(): void {
+  nativeSpeechActive = false;
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
   if (currentAudio) {
     currentAudio.onended = null;
     currentAudio.onerror = null;
@@ -159,23 +183,13 @@ export function playAlertChime(kind: 'order' | 'screener' | 'reminder' = 'order'
   }
 }
 
-export async function speakAsJarvis(text: string, voice?: string, speakingRate = 1.0): Promise<void> {
-  if (!text.trim()) return;
+export async function playBase64AudioWithEnvelope(
+  audioBase64: string,
+  mime = 'audio/wav',
+  speakingRate = 1.0
+): Promise<void> {
   stopJarvisSpeech();
-  const res = await fetch('/api/voice/speak', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, voice }),
-  });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Failed to generate MOE speech.');
-  }
-  const data = (await res.json()) as { audioBase64: string; mimeType?: string };
-  const mime = data.mimeType || 'audio/wav';
-
-  // Convert base64 WAV to Blob URL for reliable iPhone Safari playback
-  const binary = atob(data.audioBase64);
+  const binary = atob(audioBase64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
@@ -214,6 +228,85 @@ export async function speakAsJarvis(text: string, voice?: string, speakingRate =
       reject(err);
     });
   });
+}
+
+/** Native iOS/macOS British English SpeechSynthesis (prioritizes refined London male baritone voices like Arthur/Daniel/Oliver for J.A.R.V.I.S. cadence) */
+export async function speakWithNativeBritishVoice(text: string, speakingRate = 1.0): Promise<void> {
+  if (!text.trim() || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  stopJarvisSpeech();
+
+  let voices = window.speechSynthesis.getVoices();
+  if (voices.length === 0) {
+    await new Promise<void>((r) => {
+      const done = () => {
+        window.speechSynthesis.onvoiceschanged = null;
+        r();
+      };
+      window.speechSynthesis.onvoiceschanged = done;
+      window.setTimeout(done, 250);
+    });
+    voices = window.speechSynthesis.getVoices();
+  }
+
+  const pickJarvisVoice = (list: SpeechSynthesisVoice[]) => {
+    const score = (v: SpeechSynthesisVoice) => {
+      const name = v.name.toLowerCase();
+      const lang = v.lang.toLowerCase();
+      let s = 0;
+      if (lang === 'en-gb' || lang === 'en_gb') s += 10;
+      else if (lang.startsWith('en')) s += 2;
+      if (/arthur|daniel|oliver|malcolm|george|google uk english male|ryan|alfie|james/.test(name)) s += 12;
+      if (/enhanced|premium|siri|natural/.test(name)) s += 5;
+      if (/male/.test(name)) s += 4;
+      if (/female|martha|serena|kate|stephanie|fiona|moira|samantha|victoria|karen/.test(name)) s -= 15;
+      return s;
+    };
+    const sorted = [...list].sort((a, b) => score(b) - score(a));
+    return sorted[0] && score(sorted[0]) > 5 ? sorted[0] : undefined;
+  };
+
+  await new Promise<void>((resolve) => {
+    currentFinishResolve = resolve;
+    const utter = new SpeechSynthesisUtterance(text.trim().slice(0, 600));
+    utter.lang = 'en-GB';
+    utter.rate = Math.min(1.25, Math.max(0.82, (Number(speakingRate) || 1.0) * 0.96));
+    utter.pitch = 0.91;
+
+    const jarvisVoice = pickJarvisVoice(voices);
+    if (jarvisVoice) utter.voice = jarvisVoice;
+
+    utter.onstart = () => {
+      nativeSpeechActive = true;
+      nativeSpeechStartedAt = performance.now();
+    };
+    const finish = () => {
+      nativeSpeechActive = false;
+      if (currentFinishResolve === resolve) currentFinishResolve = null;
+      resolve();
+    };
+    utter.onend = finish;
+    utter.onerror = finish;
+
+    nativeSpeechActive = true;
+    nativeSpeechStartedAt = performance.now();
+    window.speechSynthesis.speak(utter);
+  });
+}
+
+export async function speakAsJarvis(text: string, voice?: string, speakingRate = 1.0): Promise<void> {
+  if (!text.trim()) return;
+  stopJarvisSpeech();
+  const res = await fetch('/api/voice/speak', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, voice }),
+  });
+  if (!res.ok) {
+    await speakWithNativeBritishVoice(text, speakingRate);
+    return;
+  }
+  const data = (await res.json()) as { audioBase64: string; mimeType?: string };
+  await playBase64AudioWithEnvelope(data.audioBase64, data.mimeType || 'audio/wav', speakingRate);
 }
 
 export async function requestBrowserNotificationPermission(): Promise<NotificationPermission> {

@@ -43,16 +43,16 @@ export function SignedOutLanding({ onSignIn, onContinueLocal, isSigningIn, notic
       <main className="mx-auto my-auto grid w-full max-w-5xl grid-cols-1 items-center gap-8 px-5 py-6 sm:px-8 sm:py-10 lg:grid-cols-12 lg:gap-12">
         {/* Left: Apple Contact Poster Memoji Hero + Clean 3-Row Welcome Features */}
         <section className="flex flex-col items-center text-center lg:col-span-7 lg:items-start lg:text-left space-y-6">
-          {/* Interactive Living 3D Apple Memoji Medallion (Tap to interact · wears today's daily outfit) */}
-          <div className="flex flex-col items-center lg:items-start gap-2.5">
+          {/* Interactive Living 3D Frameless M.O.E. Hero (Tap to interact · wears today's 365-day Ray-Ban luxury look) */}
+          <div className="flex flex-col items-center lg:items-start gap-2">
             <button
               type="button"
               onClick={handleTapMemoji}
               aria-label="Tap M.O.E. to say hello"
-              className="group relative flex items-center justify-center rounded-full transition-transform duration-200 active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]"
+              className="group relative flex items-center justify-center transition-transform duration-200 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF] rounded-3xl"
             >
-              <div className="pointer-events-none absolute -inset-3 rounded-full bg-[radial-gradient(circle,rgba(10,132,255,0.28)_0%,rgba(90,200,250,0.08)_50%,transparent_72%)] blur-xl" />
-              <div className="relative h-28 w-28 sm:h-36 sm:w-36 overflow-hidden rounded-full bg-[#191B1E] ring-1 ring-white/25 shadow-[0_20px_50px_rgba(0,0,0,0.7)]">
+              <div className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(10,132,255,0.28)_0%,rgba(90,200,250,0.08)_50%,transparent_72%)] blur-2xl" />
+              <div className="relative h-40 w-40 sm:h-48 sm:w-48 overflow-visible">
                 <MoeHologramPortrait
                   isSpeaking={false}
                   levelRef={idleLevelRef}
@@ -60,12 +60,13 @@ export function SignedOutLanding({ onSignIn, onContinueLocal, isSigningIn, notic
                   mood="idle"
                   reactionSignal={reaction}
                   interactiveGaze
-                  objectPositionY={0.35}
+                  seamless
+                  objectPositionY={0.34}
                 />
               </div>
             </button>
-            <span className="text-[11px] font-medium text-white/50">
-              {outfit.dayLabel} Look · {outfit.outfitName}
+            <span className="text-[11px] font-medium text-white/55">
+              Day {outfit.dayOfYear}/365 · {outfit.brandHouse} &amp; {outfit.rayBanModel.replace('Ray-Ban ', 'Ray-Ban ')}
             </span>
           </div>
 

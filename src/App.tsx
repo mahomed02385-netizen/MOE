@@ -97,6 +97,7 @@ import {
 } from './services/audioAlerts';
 import { useLiveVoice } from './hooks/useLiveVoice';
 import { useIphoneContext } from './hooks/useIphoneContext';
+import { useMoeBackgroundRuntime } from './services/moeBackgroundEngine';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { ConfirmActionModal } from './components/ConfirmActionModal';
 import { CallActionModal } from './components/CallActionModal';
@@ -549,6 +550,8 @@ export default function App() {
   } = useIphoneContext({
     onForegroundResume: handleForegroundResume,
   });
+
+  useMoeBackgroundRuntime(workspace);
 
   const handleAddIphoneEvent = useCallback(
     (ev: Omit<IphoneActivityEvent, 'id' | 'timestamp'>) => {
@@ -3507,6 +3510,48 @@ export default function App() {
         onPlayBriefing={handlePlayBriefing}
         onOpenCameraVision={() => setCameraVisionOpen(true)}
         onNavigateWorkspace={(sec) => setActiveSection(sec)}
+        onExecuteSuperpower={(res) => {
+          if (res.addReminder) {
+            const newRem: ReminderTask = {
+              id: createId('rem'),
+              title: res.addReminder.title,
+              notes: 'Added via M.O.E. Instant Powers',
+              dueAt: res.addReminder.dueAt || '',
+              priority: res.addReminder.priority,
+              category: 'business',
+              completed: false,
+              notified: false,
+              createdAt: new Date().toISOString(),
+            };
+            setWorkspace((prev) => ({
+              ...prev,
+              reminders: [newRem, ...prev.reminders],
+            }));
+            showToast(`Reminder added: ${newRem.title}`);
+          }
+          if (res.addOrder) {
+            const newOrd: WhatsAppOrder = {
+              id: createId('ord'),
+              source: 'whatsapp_paste',
+              customerName: res.addOrder.customerName,
+              phone: '',
+              rawMessage: res.addOrder.summary,
+              deliveryNotes: '',
+              urgency: 'normal',
+              items: [{ name: res.addOrder.summary, qty: 1, unitPrice: res.addOrder.estimatedTotal || 0 }],
+              estimatedTotal: res.addOrder.estimatedTotal || 0,
+              currency: workspace.settings.currency || 'ZAR',
+              status: 'new',
+              alertAcknowledged: false,
+              createdAt: new Date().toISOString(),
+            };
+            setWorkspace((prev) => ({
+              ...prev,
+              orders: [newOrd, ...prev.orders],
+            }));
+            showToast(`Order logged for ${newOrd.customerName}`);
+          }
+        }}
         onClose={() => setHudOpen(false)}
       />
 

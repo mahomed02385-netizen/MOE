@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LiveWebSource } from '../types';
+import { playBase64AudioWithEnvelope, speakWithNativeBritishVoice, stopJarvisSpeech } from '../services/audioAlerts';
 
 export interface LiveTranscriptEntry {
   id: string;
@@ -21,6 +22,17 @@ export interface LiveVoiceStartOptions {
   callerNumber?: string;
   onToolCall?: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>> | Record<string, unknown>;
 }
+
+type SpeechRecognitionLike = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((ev: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onerror: ((ev: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
 
 function downsampleTo16k(input: Float32Array, sourceRate: number): Float32Array {
   if (sourceRate === 16000 || sourceRate <= 0) return input;
@@ -74,6 +86,7 @@ function base64PcmToFloat32(base64: string): Float32Array<ArrayBuffer> {
 export function useLiveVoice() {
   const [status, setStatus] = useState<'idle' | 'connecting' | 'live' | 'error'>('idle');
   const [activeMode, setActiveMode] = useState<'assistant' | 'screener'>('assistant');
+  const [transportMode, setTransportMode] = useState<'idle' | 'websocket' | 'http-relay'>('idle');
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +96,11 @@ export function useLiveVoice() {
   const [activeVoiceName, setActiveVoiceName] = useState<string>('Charon');
 
   const wsRef = useRef<WebSocket | null>(null);
+  const wsPingRef = useRef<number | null>(null);
+  const wsOpenedRef = useRef<boolean>(false);
+  const httpRelayActiveRef = useRef<boolean>(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const lastOptsRef = useRef<LiveVoiceStartOptions | null>(null);
   const inputCtxRef = useRef<AudioContext | null>(null);
   const outputCtxRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -129,7 +147,6 @@ export function useLiveVoice() {
     }
   }, []);
 
-  // Re-acquire iOS Screen Wake Lock if user returns to tab during active live voice
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'visible' && (status === 'live' || status === 'connecting')) {
@@ -141,6 +158,7 @@ export function useLiveVoice() {
   }, [acquireWakeLock, status]);
 
   const stopOutputPlayback = useCallback(() => {
+    stopJarvisSpeech();
     for (const src of activeSourcesRef.current) {
       try {
         src.stop();
@@ -156,7 +174,25 @@ export function useLiveVoice() {
   }, []);
 
   const cleanupResources = useCallback(() => {
+    httpRelayActiveRef.current = false;
+    setTransportMode('idle');
     stopOutputPlayback();
+
+    if (wsPingRef.current !== null) {
+      window.clearInterval(wsPingRef.current);
+      wsPingRef.current = null;
+    }
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+
     try {
       processorRef.current?.disconnect();
     } catch {
@@ -185,6 +221,10 @@ export function useLiveVoice() {
     }
     if (wsRef.current) {
       try {
+        wsRef.current.onopen = null;
+        wsRef.current.onmessage = null;
+        wsRef.current.onerror = null;
+        wsRef.current.onclose = null;
         wsRef.current.close();
       } catch {
         // ignore
@@ -243,7 +283,6 @@ export function useLiveVoice() {
     const float32 = base64PcmToFloat32(base64);
     if (float32.length === 0) return;
 
-    // Measure amplitude for HUD visualizer
     let peak = 0;
     for (let i = 0; i < float32.length; i += 8) {
       const v = Math.abs(float32[i]);
@@ -282,9 +321,124 @@ export function useLiveVoice() {
     };
   }, []);
 
+  const runHttpRelayTurn = useCallback(
+    async (spokenText: string) => {
+      const opts = lastOptsRef.current;
+      const clean = spokenText.trim();
+      if (!opts || !clean) return;
+
+      appendTranscript('user', clean);
+      try {
+        const res = await fetch('/api/voice/turn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: clean,
+            mode: opts.mode,
+            voiceName: opts.voiceName,
+            ownerName: opts.ownerName,
+            honorific: opts.honorific,
+            businessName: opts.businessName,
+            habitsText: opts.habitsText,
+            workspaceContext: opts.workspaceContext,
+            screenerGreeting: opts.screenerGreeting,
+            callerNumber: opts.callerNumber,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          replyText?: string;
+          audioBase64?: string | null;
+          mimeType?: string;
+          error?: string;
+        };
+
+        if (!res.ok) {
+          setError(data.error || 'Voice response unavailable. Please check your API key in Settings > Secrets.');
+          setStatus('error');
+          return;
+        }
+
+        if (data.replyText) {
+          appendTranscript('jarvis', data.replyText);
+          setIsSpeaking(true);
+          try {
+            if (data.audioBase64) {
+              await playBase64AudioWithEnvelope(data.audioBase64, data.mimeType || 'audio/wav');
+            } else {
+              await speakWithNativeBritishVoice(data.replyText);
+            }
+          } finally {
+            setIsSpeaking(false);
+          }
+        }
+      } catch {
+        setError('Network connection interrupted. Tap microphone to retry.');
+        setStatus('error');
+      }
+    },
+    [appendTranscript]
+  );
+
+  const activateHttpRelayFallback = useCallback(
+    (opts: LiveVoiceStartOptions) => {
+      httpRelayActiveRef.current = true;
+      setTransportMode('http-relay');
+      setActiveVoiceName(opts.voiceName || 'Charon');
+      setError(null);
+      setStatus('live');
+
+      if (pendingTextQueueRef.current.length > 0) {
+        const queued = [...pendingTextQueueRef.current];
+        pendingTextQueueRef.current = [];
+        for (const q of queued) {
+          void runHttpRelayTurn(q);
+        }
+      }
+
+      const Win = window as unknown as {
+        SpeechRecognition?: new () => SpeechRecognitionLike;
+        webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+      };
+      const RecognitionCtor = Win.SpeechRecognition || Win.webkitSpeechRecognition;
+      if (RecognitionCtor) {
+        try {
+          const rec = new RecognitionCtor();
+          rec.continuous = true;
+          rec.interimResults = false;
+          rec.lang = 'en-GB';
+          rec.onresult = (ev) => {
+            if (mutedRef.current || !httpRelayActiveRef.current) return;
+            for (let i = ev.resultIndex; i < ev.results.length; i++) {
+              const r = ev.results[i];
+              if (r?.isFinal && r[0]?.transcript) {
+                void runHttpRelayTurn(r[0].transcript);
+              }
+            }
+          };
+          rec.onerror = () => {};
+          rec.onend = () => {
+            if (httpRelayActiveRef.current && !mutedRef.current) {
+              try {
+                rec.start();
+              } catch {
+                // ignore restart race
+              }
+            }
+          };
+          rec.start();
+          recognitionRef.current = rec;
+        } catch {
+          // SpeechRecognition unavailable — quiet commands still work seamlessly
+        }
+      }
+    },
+    [runHttpRelayTurn]
+  );
+
   const start = useCallback(
     async (opts: LiveVoiceStartOptions) => {
       stop();
+      lastOptsRef.current = opts;
       setError(null);
       setTranscript([]);
       setWebSources([]);
@@ -294,6 +448,17 @@ export function useLiveVoice() {
       acquireWakeLock();
 
       try {
+        let serverHealthy = false;
+        try {
+          const ctrl = new AbortController();
+          const t = window.setTimeout(() => ctrl.abort(), 4000);
+          const healthRes = await fetch('/api/health', { signal: ctrl.signal });
+          window.clearTimeout(t);
+          serverHealthy = healthRes.ok;
+        } catch {
+          serverHealthy = false;
+        }
+
         const micStream = await navigator.mediaDevices.getUserMedia({
           audio: {
             echoCancellation: true,
@@ -331,119 +496,152 @@ export function useLiveVoice() {
         outputCtxRef.current = outputCtx;
         nextStartTimeRef.current = outputCtx.currentTime;
 
-        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const ws = new WebSocket(`${protocol}//${window.location.host}/ws/live`);
-        wsRef.current = ws;
+        const connectWebSocket = (attempt: number) => {
+          wsOpenedRef.current = false;
+          const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+          const ws = new WebSocket(`${protocol}//${window.location.host}/ws/live`);
+          wsRef.current = ws;
 
-        ws.onopen = () => {
-          ws.send(
-            JSON.stringify({
-              type: 'init',
-              mode: opts.mode,
-              voiceName: opts.voiceName,
-              ownerName: opts.ownerName,
-              honorific: opts.honorific,
-              businessName: opts.businessName,
-              habitsText: opts.habitsText,
-              workspaceContext: opts.workspaceContext,
-              screenerGreeting: opts.screenerGreeting,
-              callerNumber: opts.callerNumber,
-            })
-          );
-        };
+          ws.onopen = () => {
+            wsOpenedRef.current = true;
+            setTransportMode('websocket');
+            ws.send(
+              JSON.stringify({
+                type: 'init',
+                mode: opts.mode,
+                voiceName: opts.voiceName,
+                ownerName: opts.ownerName,
+                honorific: opts.honorific,
+                businessName: opts.businessName,
+                habitsText: opts.habitsText,
+                workspaceContext: opts.workspaceContext,
+                screenerGreeting: opts.screenerGreeting,
+                callerNumber: opts.callerNumber,
+              })
+            );
 
-        ws.onmessage = async (event) => {
-          try {
-            const msg = JSON.parse(event.data);
-            if (msg.type === 'ready') {
-              setActiveVoiceName(msg.voiceName || opts.voiceName);
-              setStatus('live');
-
-              // Flush any quiet commands queued while connecting
-              if (pendingTextQueueRef.current.length > 0 && ws.readyState === WebSocket.OPEN) {
-                for (const queued of pendingTextQueueRef.current) {
-                  ws.send(JSON.stringify({ type: 'text', text: queued }));
-                  appendTranscript('user', queued);
-                }
-                pendingTextQueueRef.current = [];
-              }
-
-              // Begin streaming 16kHz PCM mic frames through a zero-gain node to avoid iOS speaker feedback
-              const source = inputCtx.createMediaStreamSource(micStream);
-              const processor = inputCtx.createScriptProcessor(4096, 1, 1);
-              const silentGain = inputCtx.createGain();
-              silentGain.gain.value = 0;
-              processorRef.current = processor;
-              source.connect(processor);
-              processor.connect(silentGain);
-              silentGain.connect(inputCtx.destination);
-
-              processor.onaudioprocess = (e) => {
-                if (mutedRef.current || ws.readyState !== WebSocket.OPEN) return;
-                const channel = e.inputBuffer.getChannelData(0);
-                let rms = 0;
-                for (let i = 0; i < channel.length; i += 8) {
-                  rms += channel[i] * channel[i];
-                }
-                const micLevel = Math.min(1, Math.sqrt(rms / (channel.length / 8)) * 5);
-                if (activeSourcesRef.current.length === 0) {
-                  levelRef.current = micLevel;
-                }
-                const b64 = floatTo16BitPcmBase64(channel, inputCtx.sampleRate);
-                ws.send(JSON.stringify({ type: 'audio', data: b64 }));
-              };
-            } else if (msg.type === 'audio' && msg.data) {
-              schedulePcmChunk(msg.data);
-            } else if (msg.type === 'inputTranscript' && msg.text) {
-              appendTranscript('user', msg.text);
-            } else if (msg.type === 'outputTranscript' && msg.text) {
-              appendTranscript('jarvis', msg.text);
-            } else if (msg.type === 'interrupted') {
-              stopOutputPlayback();
-            } else if (msg.type === 'toolCall' && Array.isArray(msg.calls)) {
-              const responses = await Promise.all(
-                msg.calls.map(async (call: { id?: string; name: string; args?: Record<string, unknown> }) => {
-                  let result: Record<string, unknown> = { status: 'ok' };
-                  if (onToolCallRef.current) {
-                    try {
-                      result = await onToolCallRef.current(call.name, call.args ?? {});
-                    } catch (toolErr) {
-                      result = { error: toolErr instanceof Error ? toolErr.message : 'Tool failed' };
-                    }
-                  }
-                  return {
-                    id: call.id,
-                    name: call.name,
-                    response: result,
-                  };
-                })
-              );
+            if (wsPingRef.current !== null) window.clearInterval(wsPingRef.current);
+            wsPingRef.current = window.setInterval(() => {
               if (ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({ type: 'toolResponse', functionResponses: responses }));
+                ws.send(JSON.stringify({ type: 'ping' }));
               }
-            } else if (msg.type === 'error') {
-              setError(msg.message || 'Voice session error.');
-              setStatus('error');
-            } else if (msg.type === 'closed') {
-              setStatus('idle');
+            }, 18000);
+          };
+
+          ws.onmessage = async (event) => {
+            try {
+              const msg = JSON.parse(event.data);
+              if (msg.type === 'pong') return;
+
+              if (msg.type === 'ready') {
+                setActiveVoiceName(msg.voiceName || opts.voiceName);
+                setStatus('live');
+
+                if (pendingTextQueueRef.current.length > 0 && ws.readyState === WebSocket.OPEN) {
+                  for (const queued of pendingTextQueueRef.current) {
+                    ws.send(JSON.stringify({ type: 'text', text: queued }));
+                    appendTranscript('user', queued);
+                  }
+                  pendingTextQueueRef.current = [];
+                }
+
+                const source = inputCtx.createMediaStreamSource(micStream);
+                const processor = inputCtx.createScriptProcessor(4096, 1, 1);
+                const silentGain = inputCtx.createGain();
+                silentGain.gain.value = 0;
+                processorRef.current = processor;
+                source.connect(processor);
+                processor.connect(silentGain);
+                silentGain.connect(inputCtx.destination);
+
+                processor.onaudioprocess = (e) => {
+                  if (mutedRef.current || ws.readyState !== WebSocket.OPEN) return;
+                  const channel = e.inputBuffer.getChannelData(0);
+                  let rms = 0;
+                  for (let i = 0; i < channel.length; i += 8) {
+                    rms += channel[i] * channel[i];
+                  }
+                  const micLevel = Math.min(1, Math.sqrt(rms / (channel.length / 8)) * 5);
+                  if (activeSourcesRef.current.length === 0) {
+                    levelRef.current = micLevel;
+                  }
+                  const b64 = floatTo16BitPcmBase64(channel, inputCtx.sampleRate);
+                  ws.send(JSON.stringify({ type: 'audio', data: b64 }));
+                };
+              } else if (msg.type === 'audio' && msg.data) {
+                schedulePcmChunk(msg.data);
+              } else if (msg.type === 'inputTranscript' && msg.text) {
+                appendTranscript('user', msg.text);
+              } else if (msg.type === 'outputTranscript' && msg.text) {
+                appendTranscript('jarvis', msg.text);
+              } else if (msg.type === 'interrupted') {
+                stopOutputPlayback();
+              } else if (msg.type === 'toolCall' && Array.isArray(msg.calls)) {
+                const responses = await Promise.all(
+                  msg.calls.map(async (call: { id?: string; name: string; args?: Record<string, unknown> }) => {
+                    let result: Record<string, unknown> = { status: 'ok' };
+                    if (onToolCallRef.current) {
+                      try {
+                        result = await onToolCallRef.current(call.name, call.args ?? {});
+                      } catch (toolErr) {
+                        result = { error: toolErr instanceof Error ? toolErr.message : 'Tool failed' };
+                      }
+                    }
+                    return {
+                      id: call.id,
+                      name: call.name,
+                      response: result,
+                    };
+                  })
+                );
+                if (ws.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({ type: 'toolResponse', functionResponses: responses }));
+                }
+              } else if (msg.type === 'error') {
+                setError(msg.message || 'Voice session error.');
+                setStatus('error');
+              } else if (msg.type === 'closed') {
+                setStatus('idle');
+              }
+            } catch (parseErr) {
+              console.error('WS parse error:', parseErr);
             }
-          } catch (parseErr) {
-            console.error('WS parse error:', parseErr);
-          }
+          };
+
+          ws.onerror = () => {
+            if (!wsOpenedRef.current) {
+              if (attempt === 0) {
+                window.setTimeout(() => {
+                  if (wsRef.current === ws) {
+                    connectWebSocket(1);
+                  }
+                }, 550);
+                return;
+              }
+              if (serverHealthy) {
+                activateHttpRelayFallback(opts);
+                return;
+              }
+            }
+            setError('Live voice connection interrupted. Tap Retry to reconnect.');
+            setStatus('error');
+          };
+
+          ws.onclose = () => {
+            if (wsPingRef.current !== null) {
+              window.clearInterval(wsPingRef.current);
+              wsPingRef.current = null;
+            }
+            if (httpRelayActiveRef.current) return;
+            setStatus((prev) => (prev === 'error' || prev === 'connecting' ? prev : 'idle'));
+          };
         };
 
-        ws.onerror = () => {
-          setError('Unable to reach live voice server.');
-          setStatus('error');
-        };
-
-        ws.onclose = () => {
-          setStatus((prev) => (prev === 'error' ? 'error' : 'idle'));
-        };
+        connectWebSocket(0);
       } catch (err) {
         const message =
           err instanceof Error && err.name === 'NotAllowedError'
-            ? 'Microphone permission was denied. Please enable microphone access to speak with MOE.'
+            ? 'Microphone permission was denied. Please enable microphone access to speak with M.O.E.'
             : err instanceof Error
               ? err.message
               : 'Failed to start live voice session.';
@@ -452,20 +650,35 @@ export function useLiveVoice() {
         setStatus('error');
       }
     },
-    [acquireWakeLock, appendTranscript, cleanupResources, schedulePcmChunk, stop, stopOutputPlayback]
+    [
+      acquireWakeLock,
+      activateHttpRelayFallback,
+      appendTranscript,
+      cleanupResources,
+      schedulePcmChunk,
+      stop,
+      stopOutputPlayback,
+    ]
   );
 
-  const sendTextPrompt = useCallback((text: string) => {
-    const clean = text.trim();
-    if (!clean) return;
-    const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN && status === 'live') {
-      ws.send(JSON.stringify({ type: 'text', text: clean }));
-      appendTranscript('user', clean);
-    } else {
-      pendingTextQueueRef.current.push(clean);
-    }
-  }, [appendTranscript, status]);
+  const sendTextPrompt = useCallback(
+    (text: string) => {
+      const clean = text.trim();
+      if (!clean) return;
+      if (httpRelayActiveRef.current) {
+        void runHttpRelayTurn(clean);
+        return;
+      }
+      const ws = wsRef.current;
+      if (ws && ws.readyState === WebSocket.OPEN && status === 'live') {
+        ws.send(JSON.stringify({ type: 'text', text: clean }));
+        appendTranscript('user', clean);
+      } else {
+        pendingTextQueueRef.current.push(clean);
+      }
+    },
+    [appendTranscript, runHttpRelayTurn, status]
+  );
 
   const appendWebSources = useCallback((query: string, sources: Array<{ url: string; title?: string }>) => {
     if (!sources.length) return;
@@ -507,6 +720,7 @@ export function useLiveVoice() {
   return {
     status,
     activeMode,
+    transportMode,
     isMuted,
     setIsMuted,
     isSpeaking,

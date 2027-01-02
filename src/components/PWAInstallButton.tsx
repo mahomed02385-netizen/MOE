@@ -90,9 +90,7 @@ export function PWAInstallButton({ compact = false, shortLabel = false }: PWAIns
               <li className="flex items-start gap-3 p-3.5">
                 <span className="font-mono text-[#5AC8FA] font-semibold">3.</span>
                 <span>
-                  Optional: Assign your <strong className="text-white">iPhone Action Button</strong> or a{' '}
-                  <strong className="text-white">Siri Shortcut</strong> to open{' '}
-                  <code className="font-mono text-[#5AC8FA]">/?action=voice</code> for instant hands-free M.O.E.
+                  Once opened from your Home Screen, <strong className="text-white">M.O.E. Background Mode</strong> activates automatically for service-worker reminder checks, Home Screen icon badges, and lock-screen keep-alive.
                 </span>
               </li>
             </ol>

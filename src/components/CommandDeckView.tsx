@@ -120,16 +120,16 @@ export function CommandDeckView({
       };
     }),
     ...workspace.orders
-      .filter((o) => o.status === 'new' || o.status === 'quoted')
+      .filter((o) => o.status === 'new' || o.status === 'confirmed')
       .slice(0, 2)
       .map((ord) => {
         const itemsText = ord.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
-        const message = `Good day ${ord.customerName}, checking in from ${workspace.settings.businessName || 'our studio'} regarding your order (${itemsText}, est. ${formatCurrency(ord.estimatedTotal, ord.currency)}). Ready to lock in your sizes and start production whenever you give the green light!`;
+        const message = `Good day ${ord.customerName}, checking in from ${workspace.settings.businessName || 'our studio'} regarding your order (${itemsText}, est. ${formatCurrency(ord.estimatedTotal, ord.currency)}). Ready to lock in your sizes and move forward whenever you give the green light!`;
         return {
           id: `ord_${ord.id}`,
           title: `${ord.customerName} · Order`,
           detail: `${itemsText} · ${formatCurrency(ord.estimatedTotal, ord.currency)}`,
-          href: buildWhatsAppLink(ord.customerPhone || '', message),
+          href: buildWhatsAppLink(ord.phone || '', message),
           kind: 'order' as const,
         };
       }),

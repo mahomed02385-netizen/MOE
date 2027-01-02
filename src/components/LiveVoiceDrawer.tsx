@@ -112,38 +112,36 @@ export function LiveVoiceDrawer({
         </div>
       </div>
 
-      {/* Reactive M.O.E. 3D Memoji Medallion */}
-      <div className="flex flex-col items-center justify-center border-b border-white/10 bg-black/25 px-6 py-5">
-        <div
-          className={`relative flex h-40 w-40 items-center justify-center rounded-full p-[3px] transition-all duration-300 ${
-            isActive
-              ? mode === 'screener'
-                ? 'bg-gradient-to-tr from-[#FF9F0A] via-[#FFD60A] to-[#FF9F0A] shadow-[0_0_32px_rgba(255,159,10,0.35)]'
-                : 'apple-siri-ring shadow-[0_0_36px_rgba(10,132,255,0.35)]'
-              : 'bg-white/15 shadow-2xl'
-          }`}
-        >
+      {/* Frameless Living 3D M.O.E. Spatial Portrait */}
+      <div className="relative flex flex-col items-center justify-center border-b border-white/10 bg-black/25 px-6 py-4 overflow-hidden">
+        <span
+          className={`pointer-events-none absolute h-44 w-44 rounded-full blur-3xl transition-opacity duration-500 ${
+            mode === 'screener'
+              ? 'bg-[#FF9F0A]/28'
+              : 'bg-[radial-gradient(circle,rgba(10,132,255,0.38)_0%,rgba(90,200,250,0.14)_55%,transparent_76%)]'
+          } ${isActive ? 'opacity-100 scale-110' : 'opacity-45 scale-100'}`}
+        />
+        <div className="relative flex h-44 w-44 items-center justify-center">
           {!imageFailed ? (
-            <div className="relative h-full w-full overflow-hidden rounded-full bg-[#191B1E] ring-1 ring-inset ring-white/15">
-              <MoeHologramPortrait
-                isSpeaking={isSpeaking}
-                levelRef={levelRef}
-                getSpeechLevel={getSpeechLevel}
-                mode={mode}
-                mood={
-                  isSpeaking
-                    ? 'speaking'
-                    : status === 'connecting'
-                      ? 'thinking'
-                      : status === 'live' && !isMuted
-                        ? 'listening'
-                        : 'idle'
-                }
-                interactiveGaze
-                objectPositionY={0.38}
-                onImageError={() => setImageFailed(true)}
-              />
-            </div>
+            <MoeHologramPortrait
+              isSpeaking={isSpeaking}
+              levelRef={levelRef}
+              getSpeechLevel={getSpeechLevel}
+              mode={mode}
+              mood={
+                isSpeaking
+                  ? 'speaking'
+                  : status === 'connecting'
+                    ? 'thinking'
+                    : status === 'live' && !isMuted
+                      ? 'listening'
+                      : 'idle'
+              }
+              interactiveGaze
+              seamless
+              objectPositionY={0.36}
+              onImageError={() => setImageFailed(true)}
+            />
           ) : (
             <JarvisCoreCanvas
               levelRef={levelRef}

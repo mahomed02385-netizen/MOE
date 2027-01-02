@@ -62,15 +62,15 @@ async function loadBritishVoices() {
         description: v.description || 'British English male preset voice',
       }));
     if (list.length > 0) {
-      // Prioritize refined London / RP / Southern British concierge & executive voices for exact J.A.R.V.I.S. cadence
+      // Prioritize refined London / RP / Southern British butler & baritone concierge voices for authentic J.A.R.V.I.S. cadence
       const scoreVoice = (v: { displayName: string; description: string; accent: string }) => {
         const hay = `${v.displayName} ${v.description} ${v.accent}`.toLowerCase();
         let score = 0;
-        if (hay.includes('london') || hay.includes('received pronunciation') || hay.includes('oxford') || hay.includes('cambridge') || hay.includes('southern') || hay.includes('standard british')) score += 6;
+        if (hay.includes('london') || hay.includes('received pronunciation') || hay.includes('oxford') || hay.includes('cambridge') || hay.includes('southern') || hay.includes('standard british')) score += 7;
+        if (hay.includes('butler') || hay.includes('concierge') || hay.includes('executive assistant') || hay.includes('advisor') || hay.includes('aristocratic')) score += 6;
+        if (hay.includes('baritone') || hay.includes('velvety') || hay.includes('deep') || hay.includes('unhurried') || hay.includes('poised') || hay.includes('dry humor') || hay.includes('dry wit') || hay.includes('refined') || hay.includes('formal') || hay.includes('calm') || hay.includes('crisp') || hay.includes('authoritative')) score += 3;
         if (hay.includes('winchester') || hay.includes('surrey') || hay.includes('british')) score += 3;
-        if (hay.includes('concierge') || hay.includes('executive assistant') || hay.includes('butler') || hay.includes('advisor')) score += 4;
-        if (hay.includes('deep') || hay.includes('velvety') || hay.includes('unhurried') || hay.includes('dry humor') || hay.includes('dry wit') || hay.includes('refined') || hay.includes('formal') || hay.includes('calm') || hay.includes('crisp') || hay.includes('confident')) score += 2;
-        if (hay.includes('glasgow') || hay.includes('liverpool') || hay.includes('newcastle') || hay.includes('manchester') || hay.includes('scottish')) score -= 3;
+        if (hay.includes('glasgow') || hay.includes('liverpool') || hay.includes('newcastle') || hay.includes('manchester') || hay.includes('scottish') || hay.includes('cockney') || hay.includes('energetic') || hay.includes('youthful')) score -= 4;
         return score;
       };
       list.sort((a, b) => scoreVoice(b) - scoreVoice(a));
@@ -154,6 +154,20 @@ function buildScreenerSystemPrompt(opts: {
 
 function formatApiError(err: unknown): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
+  if (/402|prepayment|credits are depleted/i.test(raw)) {
+    return {
+      status: 402,
+      message:
+        'Your current Gemini API key has depleted prepayment credits. Open Settings (⚙️) > Secrets and switch to a Free Tier Gemini API key, or manage your project at aistudio.google.com/projects.',
+    };
+  }
+  if (/billing|payment|verification issue/i.test(raw)) {
+    return {
+      status: 403,
+      message:
+        'Your current Gemini API key is linked to a billing account with a payment/verification hold. Open Settings (⚙️) > Secrets and switch to a Free Tier Gemini API key, or check aistudio.google.com/projects.',
+    };
+  }
   if (raw.includes('403') || raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID')) {
     return { status: 403, message: 'Gemini API key error. Please verify your API key in Settings > Secrets.' };
   }
@@ -309,7 +323,7 @@ async function startServer() {
           : cachedDefaultLiveVoice || 'Charon';
 
       const jarvisStyle =
-        'Refined, poised, upper-class London British male AI butler inspired by J.A.R.V.I.S. from Iron Man. Crisp Received Pronunciation, smooth resonant baritone timbre, measured calm authority, understated dry British wit, zero American inflection.';
+        'Unmistakably like J.A.R.V.I.S. from Iron Man: refined, poised, upper-class London British male AI butler speaking in crisp Received Pronunciation. Smooth, resonant velvety baritone timbre, unhurried calm executive authority, impeccable British enunciation, understated dry wit, zero American inflection.';
 
       const buildTtsRequest = (model: 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts') => ({
         model,
@@ -339,10 +353,10 @@ async function startServer() {
 
       let interaction;
       try {
-        interaction = await audioAi.interactions.create(buildTtsRequest('gemini-3.8-flash-lite-tts'));
-      } catch (primaryErr) {
-        console.warn('Primary gemini-3.8-flash-lite-tts fallback to flash:', primaryErr instanceof Error ? primaryErr.message : primaryErr);
         interaction = await audioAi.interactions.create(buildTtsRequest('gemini-3.8-flash-tts'));
+      } catch (primaryErr) {
+        console.warn('Primary gemini-3.8-flash-tts fallback to lite:', primaryErr instanceof Error ? primaryErr.message : primaryErr);
+        interaction = await audioAi.interactions.create(buildTtsRequest('gemini-3.8-flash-lite-tts'));
       }
 
       const audio = interaction.output_audio;
@@ -356,6 +370,139 @@ async function startServer() {
       });
     } catch (err) {
       console.error('TTS error:', err);
+      const { status, message } = formatApiError(err);
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  // Resilient HTTP Voice Relay fallback when a network/proxy blocks WebSocket upgrades
+  app.post('/api/voice/turn', async (req, res) => {
+    try {
+      const {
+        text,
+        audioBase64,
+        mimeType,
+        mode = 'assistant',
+        voiceName,
+        ownerName,
+        honorific,
+        businessName,
+        habitsText,
+        workspaceContext,
+        screenerGreeting,
+        callerNumber,
+      } = req.body as {
+        text?: string;
+        audioBase64?: string;
+        mimeType?: string;
+        mode?: 'assistant' | 'screener';
+        voiceName?: string;
+        ownerName?: string;
+        honorific?: string;
+        businessName?: string;
+        habitsText?: string;
+        workspaceContext?: string;
+        screenerGreeting?: string;
+        callerNumber?: string;
+      };
+
+      let userTranscript = (text || '').trim();
+      if (!userTranscript && audioBase64) {
+        const trans = await audioAi.interactions.create({
+          model: 'gemini-3.5-transcribe',
+          input: [
+            { type: 'audio', data: audioBase64, mime_type: mimeType || 'audio/webm' },
+            { type: 'text', text: 'Transcribe this spoken user request concisely.' },
+          ],
+          store: false,
+        });
+        userTranscript = trans.output_text?.trim() || '';
+      }
+
+      if (!userTranscript) {
+        return res.status(400).json({ error: 'No spoken or typed input was received.' });
+      }
+
+      const systemInstruction =
+        mode === 'screener'
+          ? buildScreenerSystemPrompt({
+              ownerName,
+              businessName,
+              screenerGreeting,
+              callerNumber,
+              habitsText,
+            })
+          : buildJarvisSystemPrompt({
+              ownerName,
+              honorific,
+              businessName,
+              habitsText,
+              workspaceContext,
+            });
+
+      const replyInteraction = await runInteraction({
+        model: 'gemini-3.5-flash-lite',
+        system_instruction: `${systemInstruction}\nKeep your spoken reply crisp, poised, British-butler J.A.R.V.I.S. style (1-3 natural sentences, plain text only, no markdown).`,
+        input: userTranscript,
+        store: false,
+      });
+
+      const replyText =
+        replyInteraction.output_text?.trim() ||
+        `Right away, ${honorific || 'sir'}. Consider it noted.`;
+
+      let replyAudioBase64: string | null = null;
+      let replyMimeType = 'audio/wav';
+      let usedVoice = cachedDefaultLiveVoice || 'Charon';
+
+      try {
+        await loadBritishVoices();
+        usedVoice =
+          voiceName && !(voiceName === 'Charon' && hasGenuineBritishPreset)
+            ? voiceName
+            : cachedDefaultLiveVoice || 'Charon';
+        const jarvisStyle =
+          'Unmistakably like J.A.R.V.I.S. from Iron Man: refined, poised, upper-class London British male AI butler speaking in crisp Received Pronunciation. Smooth, resonant velvety baritone timbre, unhurried calm executive authority, impeccable British enunciation, zero American inflection.';
+
+        const makeTts = (model: 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts') => ({
+          model,
+          input: [
+            {
+              type: 'text' as const,
+              text: replyText.slice(0, 1200),
+              annotations: [{ type: 'speech_metadata' as const, style: jarvisStyle }],
+            },
+          ],
+          response_format: { type: 'audio' as const },
+          generation_config: {
+            speech_config: [{ language: 'en-GB', voice: usedVoice }],
+          },
+          store: false,
+        });
+
+        let tts;
+        try {
+          tts = await audioAi.interactions.create(makeTts('gemini-3.8-flash-tts'));
+        } catch {
+          tts = await audioAi.interactions.create(makeTts('gemini-3.8-flash-lite-tts'));
+        }
+        if (tts.output_audio?.data) {
+          replyAudioBase64 = tts.output_audio.data;
+          replyMimeType = tts.output_audio.mime_type || 'audio/wav';
+        }
+      } catch (ttsErr) {
+        console.warn('Voice relay TTS skipped (client will use native British voice):', ttsErr);
+      }
+
+      return res.json({
+        userTranscript,
+        replyText,
+        audioBase64: replyAudioBase64,
+        mimeType: replyMimeType,
+        voiceUsed: usedVoice,
+      });
+    } catch (err) {
+      console.error('HTTP voice turn error:', err);
       const { status, message } = formatApiError(err);
       return res.status(status).json({ error: message });
     }
@@ -2499,12 +2646,32 @@ Return strict JSON with:
   wss.on('connection', (clientWs: WebSocket) => {
     let liveSession: Awaited<ReturnType<typeof liveAi.live.connect>> | null = null;
     let isClosing = false;
+    let upstreamClosedEarly = false;
 
     const sendSafe = (payload: unknown) => {
       if (clientWs.readyState === WebSocket.OPEN) {
-        clientWs.send(JSON.stringify(payload));
+        try {
+          clientWs.send(JSON.stringify(payload));
+        } catch {
+          // ignore send errors on closing socket
+        }
       }
     };
+
+    // Keep mobile/proxy WebSockets alive across idle periods
+    const heartbeat = setInterval(() => {
+      if (clientWs.readyState === WebSocket.OPEN) {
+        try {
+          clientWs.ping();
+        } catch {
+          // ignore ping failure
+        }
+      }
+    }, 20000);
+
+    clientWs.on('error', (err) => {
+      console.warn('Client WS socket error:', err instanceof Error ? err.message : err);
+    });
 
     clientWs.on('message', async (raw) => {
       try {
@@ -2524,7 +2691,13 @@ Return strict JSON with:
           functionResponses?: Array<{ id?: string; name?: string; response: Record<string, unknown> }>;
         };
 
+        if (msg.type === 'ping') {
+          sendSafe({ type: 'pong', ts: Date.now() });
+          return;
+        }
+
         if (msg.type === 'init' && !liveSession) {
+          upstreamClosedEarly = false;
           await loadBritishVoices();
           const chosenVoice =
             msg.voiceName && !(msg.voiceName === 'Charon' && hasGenuineBritishPreset)
@@ -2597,15 +2770,29 @@ Return strict JSON with:
               },
               onerror: (err) => {
                 console.error('Live session error:', err);
-                sendSafe({ type: 'error', message: 'Live voice connection encountered an error.' });
+                const { message } = formatApiError(err);
+                sendSafe({ type: 'error', message });
               },
-              onclose: () => {
+              onclose: (ev) => {
+                upstreamClosedEarly = true;
+                liveSession = null;
                 if (!isClosing) {
-                  sendSafe({ type: 'closed' });
+                  const code = typeof ev?.code === 'number' ? ev.code : 1000;
+                  const reason = typeof ev?.reason === 'string' ? ev.reason.trim() : '';
+                  if (reason && (code !== 1000 || /billing|denied|invalid|quota|error/i.test(reason))) {
+                    const { message } = formatApiError(reason);
+                    sendSafe({ type: 'error', code, message });
+                  } else {
+                    sendSafe({ type: 'closed', code, reason });
+                  }
                 }
               },
             },
           });
+
+          if (upstreamClosedEarly || !liveSession) {
+            return;
+          }
 
           sendSafe({ type: 'ready', voiceName: chosenVoice, mode: msg.mode || 'assistant' });
 
@@ -2641,15 +2828,17 @@ Return strict JSON with:
         }
       } catch (err) {
         console.error('WS message handling error:', err);
+        const { message } = formatApiError(err);
         sendSafe({
           type: 'error',
-          message: err instanceof Error ? err.message : 'Failed to process live voice stream.',
+          message,
         });
       }
     });
 
     clientWs.on('close', () => {
       isClosing = true;
+      clearInterval(heartbeat);
       try {
         liveSession?.close();
       } catch {
